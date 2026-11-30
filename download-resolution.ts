@@ -12,6 +12,9 @@ type DownloadResponse = Awaited<ReturnType<DownloadRequest>>;
 type DownloadLog = (message: string) => void;
 type DownloadContext = { request: DownloadRequest; log?: DownloadLog };
 
+const verificationForm = "form:is(#verifying-soruce, #verifying-source)";
+const xhrHeaders = { "X-Requested-With": "XMLHttpRequest" };
+
 // shortcut: Supports the observed click callback and rotated string table. Extend if the handler changes.
 const downloadHandler =
 	String.raw`\b(?<jquery>_0x[\da-f]+)\(\s*_0x[\da-f]+\(\s*0x[\da-f]+\s*\)\s*\)\s*\[\s*(?:"on"|'on')\s*\]\s*` +
@@ -31,6 +34,15 @@ const scriptSpacing = String.raw`(?:\s|${comments})*`;
 const standaloneSession = new RegExp(
 	`^${scriptSpacing}${sessionDeclaration}${scriptSpacing};?${scriptSpacing}$`,
 );
+
+// shortcut: Recognizes the observed postData handler. Extend if the script changes.
+const jsonDownloadHandler =
+	String.raw`\bfunction\s+generateDownloadLink\s*\(\s*(?<event>\w+)\s*\)\s*\{\s*\k<event>\.preventDefault\(\)\s*;` +
+	String.raw`\s*(?:var|const|let)\s+\w+\s*=\s*document\.querySelector\(\s*(?:'\.butt'|"\.butt")\s*\)\s*;\s*` +
+	sessionDeclaration +
+	String.raw`\s*;\s*(?:var|const|let)\s+(?<url>\w+)\s*=\s*atob\(\s*(?<pathQuote>["'])(?<path>[\w+/=-]+)\k<pathQuote>\s*\)\s*;` +
+	String.raw`\s*(?:var|const|let)\s+(?<data>\w+)\s*=\s*\{\s*s\s*:\s*sss\s*,\s*v\s*:\s*(?<versionQuote>["'])(?<version>[^"'\\\r\n]*)\k<versionQuote>\s*,?\s*\}\s*;` +
+	String.raw`\s*\w+\.classList\.add\(\s*(?:'button--loading'|"button--loading")\s*\)\s*;\s*postData\(\s*\k<url>\s*,\s*\k<data>\s*\)`;
 
 function* scriptMatches(script: string, pattern: string) {
 	for (const { groups } of script.matchAll(
@@ -55,7 +67,7 @@ export async function resolveDownload(
 		moviePage,
 		"Download option",
 		"div#download tbody:first tr:first form",
-		"input[type=hidden i][name]",
+		{ inputs: "input[type=hidden i][name]" },
 	);
 	const verificationPage = await submitForm(
 		context,
@@ -64,13 +76,11 @@ export async function resolveDownload(
 		"form",
 	);
 
-	// console.log(verificationPage.body);
-
 	const downloadPage = await submitForm(
 		context,
 		verificationPage,
 		"Verification form",
-		"form:is(#verifying-soruce, #verifying-source)",
+		verificationForm,
 	);
 
 	log?.("Download page: reading download handler");
@@ -78,11 +88,164 @@ export async function resolveDownload(
 	const response = await send(
 		context,
 		"Download endpoint",
-		[endpoint, "POST", body, { "X-Requested-With": "XMLHttpRequest" }],
+		[endpoint, "POST", body, xhrHeaders],
 		{ logFullRequest: true },
 	);
 	log?.(`Download endpoint response body: ${JSON.stringify(response.body)}`);
 	return response.body;
+}
+
+export async function resolveDownloadLink(
+	movieUrl: string,
+	request: DownloadRequest,
+	chooseQuality: (qualities: readonly string[]) => Promise<number>,
+	log?: DownloadLog,
+): Promise<{ url: string; warning?: string }> {
+	const listingUrl = readLink(
+		await resolveDownload(movieUrl, request, log),
+		"Download endpoint",
+		log,
+	);
+	const context = { request, log };
+	const listing = await readPage(
+		context,
+		"Quality list",
+		listingUrl.href,
+		"GET",
+	);
+	const qualities = readQualities(listing, log);
+	log?.(
+		`Quality list: available qualities ${JSON.stringify(
+			qualities.map(({ label, gds }) => ({ label, hasGds: Boolean(gds) })),
+		)}`,
+	);
+	if (!qualities.length)
+		throw new Error("Quality list: no download qualities were found");
+
+	const selected =
+		qualities[await chooseQuality(qualities.map(({ label }) => label))];
+	if (!selected) throw new Error("Quality selection: choose a listed quality");
+	log?.(`Quality selection: chose ${JSON.stringify(selected.label)}`);
+	if (!selected.gds) {
+		log?.(
+			`Quality selection: no GDS link, returning a manual link on ${new URL(selected.url).origin}`,
+		);
+		return {
+			url: selected.url,
+			warning: `No GDS link for ${selected.label}. Use this link manually.`,
+		};
+	}
+
+	const gdsPage = await readPage(context, "GDS link", selected.gds, "GET");
+	const secondPage = await submitForm(
+		context,
+		gdsPage,
+		"GDS verification form",
+		"form#verifying-source",
+		{
+			headers: { Referer: `${new URL(selected.gds).origin}/` },
+		},
+	);
+	const downloadPage = await submitForm(
+		context,
+		secondPage,
+		"GDS confirmation form",
+		verificationForm,
+		{
+			headers: { Referer: secondPage.url },
+		},
+	);
+
+	const [endpoint, body] = readJsonDownloadHandler(downloadPage, log);
+	const response = await readPage(
+		context,
+		"GDS download endpoint",
+		endpoint,
+		"POST",
+		body,
+		{
+			...xhrHeaders,
+			"Content-Type": "application/json",
+			Accept: "application/json",
+			Referer: downloadPage.url,
+		},
+	);
+	return { url: readLink(response.body, "GDS download endpoint", log).href };
+}
+
+function readLink(body: string, step: string, log?: DownloadLog) {
+	const text = body.trim();
+	log?.(
+		`${step}: validating response link (${text.length} characters after trimming)`,
+	);
+	const url = URL.parse(text);
+	if (
+		!url ||
+		!/^https?:\/\/[^\s<>"\\]+$/i.test(text) ||
+		url.username ||
+		url.password
+	) {
+		throw new Error(`${step}: expected a plain-text HTTP(S) link`);
+	}
+	log?.(`${step}: validated HTTP(S) link on ${url.origin}`);
+	return url;
+}
+
+function readQualities(page: DownloadResponse, log?: DownloadLog) {
+	const $ = load(page.body);
+	const rows = ":is(li, p):has(strong):has(a[href])";
+	const content = $("main .entry-content");
+	const candidates = content.length ? content.find(rows) : $(rows);
+	log?.(
+		`Quality list: found ${candidates.length} li or p elements containing strong text and links`,
+	);
+	const qualities = new Map<
+		string,
+		{ label: string; url: string; gds?: string }
+	>();
+	for (const row of candidates) {
+		const label = $(row)
+			.find("strong")
+			.toArray()
+			.filter(
+				(strong) =>
+					$(strong).closest(rows)[0] === row && !$(strong).parents("a").length,
+			)
+			.map((strong) => {
+				const text = $(strong).clone();
+				text.find("a").remove();
+				return text
+					.text()
+					.replace(/[\s:|]+$/, "")
+					.replace(/\s+/g, " ")
+					.trim();
+			})
+			.find(Boolean);
+		if (!label) continue;
+
+		for (const anchor of $(row).find("a[href]")) {
+			if ($(anchor).closest(rows)[0] !== row) continue;
+			const href = $(anchor).attr("href")?.trim();
+			if (!href || href.startsWith("#")) continue;
+			const url = URL.parse(href, page.url);
+			if (
+				!url ||
+				!["http:", "https:"].includes(url.protocol) ||
+				url.username ||
+				url.password
+			)
+				continue;
+
+			const quality = qualities.get(label) ?? { label, url: url.href };
+			if (
+				/\bGDS\b/i.test(`${$(anchor).text()} ${$(anchor).attr("title") ?? ""}`)
+			) {
+				quality.gds ??= url.href;
+			}
+			qualities.set(label, quality);
+		}
+	}
+	return [...qualities.values()];
 }
 
 async function send(
@@ -91,15 +254,25 @@ async function send(
 	args: Parameters<DownloadRequest>,
 	{ logFullRequest = false } = {},
 ) {
-	const [destination, method, body] = args;
+	const [destination, method, body, headers] = args;
 	const url = URL.parse(destination);
-	if (!url || !isDownloadUrl(url))
+
+	if (!url || !isDownloadUrl(url)) {
 		throw new Error(`${step}: unsupported request URL`);
+	}
 
 	const requestUrl = logFullRequest
 		? destination
 		: `${url.origin}${url.pathname}`;
 	log?.(`${step}: ${method} ${requestUrl}`);
+	if (log && headers) {
+		const loggedHeaders = { ...headers };
+		if (headers.Referer) {
+			const referer = new URL(headers.Referer);
+			loggedHeaders.Referer = `${referer.origin}${referer.pathname}${referer.search ? "?[redacted]" : ""}`;
+		}
+		log(`${step} request headers: ${JSON.stringify(loggedHeaders)}`);
+	}
 	if (logFullRequest) log?.(`${step} request body: ${body ?? ""}`);
 	let response: DownloadResponse;
 	try {
@@ -134,7 +307,10 @@ function submitForm(
 	page: DownloadResponse,
 	step: string,
 	selector: string,
-	inputs = "input[name]",
+	{
+		inputs = "input[name]",
+		headers,
+	}: { inputs?: string; headers?: Record<string, string> } = {},
 ) {
 	context.log?.(`${step}: looking for ${selector}`);
 	const $ = load(page.body);
@@ -145,31 +321,70 @@ function submitForm(
 	if (!url) throw new Error(`${step}: invalid form action`);
 	url.hash = "";
 	const method = (form.attr("method") || "get").trim().toUpperCase();
+	if (method !== "GET" && method !== "POST") {
+		throw new Error(`${step}: unsupported form method`);
+	}
 	const data = new URLSearchParams();
 	for (const input of form.find(inputs)) {
 		const name = $(input).attr("name");
 		if (name) data.append(name, $(input).attr("value") ?? "");
 	}
 
+	context.log?.(
+		`${step}: submitting fields ${JSON.stringify([...data.keys()])}`,
+	);
 	if (method === "GET") {
 		url.search = data.toString();
-		return readPage(context, step, url.href, "GET");
+		return headers
+			? readPage(context, step, url.href, "GET", undefined, headers)
+			: readPage(context, step, url.href, "GET");
 	}
-	if (method === "POST")
-		return readPage(context, step, url.href, "POST", data.toString());
-	throw new Error(`${step}: unsupported form method`);
+	return headers
+		? readPage(context, step, url.href, "POST", data.toString(), headers)
+		: readPage(context, step, url.href, "POST", data.toString());
+}
+
+function inlineScripts(html: string) {
+	const $ = load(html);
+	return $(
+		'script:not([src]):is(:not([type]), [type=""], [type="text/javascript" i], [type="application/javascript" i])',
+	)
+		.map((_, script) => $(script).text())
+		.get();
+}
+
+function readJsonDownloadHandler(
+	page: DownloadResponse,
+	log?: DownloadLog,
+): [url: string, body: string] {
+	const pageUrl = new URL(page.url);
+	const scripts = inlineScripts(page.body);
+	log?.(
+		`GDS download page: scanning ${scripts.length} inline scripts for the download handler`,
+	);
+	for (const script of scripts) {
+		for (const match of scriptMatches(script, jsonDownloadHandler)) {
+			const url = decodeDownloadPath(match.path!, pageUrl);
+			if (url) {
+				log?.("GDS download page: parsed the JSON download handler");
+				return [
+					url,
+					JSON.stringify({
+						s: match.doubleQuoted ?? match.singleQuoted,
+						v: match.version,
+					}),
+				];
+			}
+		}
+	}
+	throw new Error("GDS download page: download script was not recognized");
 }
 
 function readDownloadHandler(
 	page: DownloadResponse,
 	log?: DownloadLog,
 ): [url: string, body: string] {
-	const $ = load(page.body);
-	const scripts = $(
-		'script:not([src]):is(:not([type]), [type=""], [type="text/javascript" i], [type="application/javascript" i])',
-	)
-		.map((_, script) => $(script).text())
-		.get();
+	const scripts = inlineScripts(page.body);
 	const pageUrl = new URL(page.url);
 	let matchedHandlers = 0;
 	let decodedTargets = 0;
@@ -237,15 +452,20 @@ function readDownloadTarget(
 		const version = lookup(handler.version);
 		if (!encodedPath || version === undefined) continue;
 
-		let path: string;
-		try {
-			path = atob(encodedPath);
-		} catch {
-			continue;
-		}
-		const url = URL.parse(path, pageUrl);
-		if (!path.startsWith("/") || url?.origin !== pageUrl.origin) continue;
-		url.hash = "";
-		return { url: url.href, version };
+		const url = decodeDownloadPath(encodedPath, pageUrl);
+		if (url) return { url, version };
 	}
+}
+
+function decodeDownloadPath(encodedPath: string, pageUrl: URL) {
+	let path: string;
+	try {
+		path = atob(encodedPath);
+	} catch {
+		return;
+	}
+	const url = URL.parse(path, pageUrl);
+	if (!path.startsWith("/") || url?.origin !== pageUrl.origin) return;
+	url.hash = "";
+	return url.href;
 }

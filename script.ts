@@ -1,5 +1,23 @@
+import { createInterface } from "node:readline";
 import { createBunRequest } from "./bun-request";
-import { resolveDownload } from "./download-resolution";
+import { resolveDownloadLink } from "./download-resolution";
+
+async function chooseQuality(qualities: readonly string[]) {
+	for (const [index, quality] of qualities.entries()) {
+		console.error(`${index + 1}. ${quality}`);
+	}
+	process.stderr.write("Choose a quality by number: ");
+	const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
+	try {
+		for await (const line of input) {
+			if (/^\d+$/.test(line.trim())) return Number(line.trim()) - 1;
+			break;
+		}
+		throw new Error("Quality selection: choose a listed quality");
+	} finally {
+		input.close();
+	}
+}
 
 if (import.meta.main) {
 	const movieUrl = Bun.argv[2];
@@ -8,8 +26,9 @@ if (import.meta.main) {
 		process.exitCode = 1;
 	} else {
 		try {
-			const body = await resolveDownload(movieUrl, createBunRequest(), console.error);
-			process.stdout.write(body);
+			const { url, warning } = await resolveDownloadLink(movieUrl, createBunRequest(), chooseQuality, console.error);
+			if (warning) console.error(warning);
+			console.log(url);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			console.error(`Could not resolve Fojik download: ${message}`);
