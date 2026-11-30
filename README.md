@@ -5,12 +5,14 @@ Install dependencies with `bun install --frozen-lockfile`.
 ## Bun
 
 ```sh
+bun run script.ts
+# Or pass the URL directly
 bun run script.ts 'https://fojik.com/movie/movie-name/'
 ```
 
-Pass a movie page URL from `fojik.com` or `fojik.site` to resolve its first download option. Choose a quality by number when prompted. The script writes each resulting R2 download link on its own line to stdout. The resolver accepts both `/movie/` and `/movies/` URLs, with or without a trailing slash.
+Use a movie page URL from `fojik.com` or `fojik.site` to resolve its first download option. The resolver accepts both `/movie/` and `/movies/` URLs, with or without a trailing slash. Choose a quality by number when prompted. If the number is invalid, enter another choice.
 
-Download step logs, the quality prompt, and warnings go to stderr. Logs show the detected qualities, GDS availability, submitted field names, request headers, and response statuses. Verification logs redact query values from `Referer`. The first download endpoint's POST log includes the full URL and the encoded request body, including the session value.
+In a terminal, the CLI labels the first result **Main download link** and any others **Alternate download link**. When stdout is piped or redirected, it writes one plain URL per line. Prompts, progress, warnings, and errors go to stderr. Run `bun run script.ts --help` for usage.
 
 ## Chrome
 

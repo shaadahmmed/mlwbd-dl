@@ -25,7 +25,7 @@ Honor the form method and resolve relative actions against the effective URL of 
 
 ## Entry points and verification
 
-- **Bun.** Run `bun run script.ts <movie-url>` and enter the number corresponding to the quality. If the URL is missing, the script prints usage to stderr and exits with status 1.
+- **Bun.** Run `bun run script.ts` in a terminal to paste a movie URL, or pass the URL as an argument. Enter the number corresponding to the quality. Invalid selections prompt again. The CLI writes progress, prompts, and warnings to stderr and links to stdout. Terminal output labels the first result **Main download link** and subsequent results **Alternate download link**. Piped or redirected stdout contains one plain URL per line. Without a URL or terminal input, the script prints usage to stderr and exits with status 1. Use `--help` to print usage to stdout.
 - **Chrome.** On the active movie tab, open the Manifest V3 popup, select **Resolve download**, then click a quality. Host permissions use the resolver’s allowed origins, including `sharelink-3.shop` and `boabd.com`. The browser adapter uses session rules to set the verification and R2 request headers.
 - **Fixture test.** Call the resolver with a fixture adapter. Assert the requests in order, including the quality selection, form headers, relative actions, encoded values, the JSON POST, and the R2 POST. Verify which links the resolver returns and the warning when none match.
 - **Live verification.** Verify the flow on both domains and confirm the required origins and cookie behavior before finalizing the adapters. Both Fojik domains redirect `/movies/` URLs to the singular `/movie/` route. Both return the same download form shape.
