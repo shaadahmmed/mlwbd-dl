@@ -9,6 +9,7 @@ export const downloadOrigins = [
 	"https://sharelink-1.shop",
 	"https://sharelink-3.shop",
 	"https://freethemesy.shop",
+	"https://boabd.com",
 ];
 
 export function isDownloadUrl(url: URL) {

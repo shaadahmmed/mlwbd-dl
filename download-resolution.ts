@@ -14,6 +14,7 @@ type DownloadContext = { request: DownloadRequest; log?: DownloadLog };
 
 const verificationForm = "form:is(#verifying-soruce, #verifying-source)";
 const xhrHeaders = { "X-Requested-With": "XMLHttpRequest" };
+const r2Unavailable = "R2 download is not available";
 
 // shortcut: Supports the observed click callback and rotated string table. Extend if the handler changes.
 const downloadHandler =
@@ -95,12 +96,12 @@ export async function resolveDownload(
 	return response.body;
 }
 
-export async function resolveDownloadLink(
+export async function resolveDownloadLinks(
 	movieUrl: string,
 	request: DownloadRequest,
 	chooseQuality: (qualities: readonly string[]) => Promise<number>,
 	log?: DownloadLog,
-): Promise<{ url: string; warning?: string }> {
+): Promise<{ urls: readonly string[]; warning?: string }> {
 	const listingUrl = readLink(
 		await resolveDownload(movieUrl, request, log),
 		"Download endpoint",
@@ -126,24 +127,27 @@ export async function resolveDownloadLink(
 		qualities[await chooseQuality(qualities.map(({ label }) => label))];
 	if (!selected) throw new Error("Quality selection: choose a listed quality");
 	log?.(`Quality selection: chose ${JSON.stringify(selected.label)}`);
-	if (!selected.gds) {
-		log?.(
-			`Quality selection: no GDS link, returning a manual link on ${new URL(selected.url).origin}`,
-		);
-		return {
-			url: selected.url,
-			warning: `No GDS link for ${selected.label}. Use this link manually.`,
-		};
-	}
+	const url = selected.gds
+		? await resolveGdsLink(context, selected.gds)
+		: new URL(selected.url);
+	const urls = await readR2Links(context, url);
+	if (urls.length) return { urls };
+	if (selected.gds) return { urls, warning: r2Unavailable };
+	return {
+		urls: [selected.url],
+		warning: `${r2Unavailable}\nNo GDS link for ${selected.label}. Use this link manually.`,
+	};
+}
 
-	const gdsPage = await readPage(context, "GDS link", selected.gds, "GET");
+async function resolveGdsLink(context: DownloadContext, gdsUrl: string) {
+	const gdsPage = await readPage(context, "GDS link", gdsUrl, "GET");
 	const secondPage = await submitForm(
 		context,
 		gdsPage,
 		"GDS verification form",
 		"form#verifying-source",
 		{
-			headers: { Referer: `${new URL(selected.gds).origin}/` },
+			headers: { Referer: `${new URL(gdsUrl).origin}/` },
 		},
 	);
 	const downloadPage = await submitForm(
@@ -156,7 +160,7 @@ export async function resolveDownloadLink(
 		},
 	);
 
-	const [endpoint, body] = readJsonDownloadHandler(downloadPage, log);
+	const [endpoint, body] = readJsonDownloadHandler(downloadPage, context.log);
 	const response = await readPage(
 		context,
 		"GDS download endpoint",
@@ -170,7 +174,37 @@ export async function resolveDownloadLink(
 			Referer: downloadPage.url,
 		},
 	);
-	return { url: readLink(response.body, "GDS download endpoint", log).href };
+	return readLink(response.body, "GDS download endpoint", context.log);
+}
+
+async function readR2Links(context: DownloadContext, url: URL) {
+	if (!isDownloadUrl(url)) return [];
+	url.hash = "";
+	const page = await send(context, "R2 download page", [
+		url.href,
+		"POST",
+		new URLSearchParams({ clouddownload: "" }).toString(),
+		{ Referer: url.href },
+	]);
+	if (page.status < 200 || page.status >= 300) return [];
+	const $ = load(page.body);
+	const urls: string[] = [];
+	for (const anchor of $("a.btn[href]")) {
+		const text = $(anchor).text().toLowerCase();
+		if (!text.includes("r2") || !text.includes("download")) continue;
+
+		const link = readAnchorUrl($(anchor).attr("href"), page.url);
+		if (link) urls.push(link.href);
+	}
+	return urls;
+}
+
+function readAnchorUrl(href: string | undefined, pageUrl: string) {
+	const text = href?.trim();
+	if (!text || text.startsWith("#")) return;
+	const url = URL.parse(text, pageUrl);
+	if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) return;
+	return url;
 }
 
 function readLink(body: string, step: string, log?: DownloadLog) {
@@ -225,16 +259,8 @@ function readQualities(page: DownloadResponse, log?: DownloadLog) {
 
 		for (const anchor of $(row).find("a[href]")) {
 			if ($(anchor).closest(rows)[0] !== row) continue;
-			const href = $(anchor).attr("href")?.trim();
-			if (!href || href.startsWith("#")) continue;
-			const url = URL.parse(href, page.url);
-			if (
-				!url ||
-				!["http:", "https:"].includes(url.protocol) ||
-				url.username ||
-				url.password
-			)
-				continue;
+			const url = readAnchorUrl($(anchor).attr("href"), page.url);
+			if (!url) continue;
 
 			const quality = qualities.get(label) ?? { label, url: url.href };
 			if (

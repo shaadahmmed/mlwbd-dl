@@ -1,6 +1,6 @@
 import { createInterface } from "node:readline";
 import { createBunRequest } from "./bun-request";
-import { resolveDownloadLink } from "./download-resolution";
+import { resolveDownloadLinks } from "./download-resolution";
 
 async function chooseQuality(qualities: readonly string[]) {
 	for (const [index, quality] of qualities.entries()) {
@@ -26,9 +26,9 @@ if (import.meta.main) {
 		process.exitCode = 1;
 	} else {
 		try {
-			const { url, warning } = await resolveDownloadLink(movieUrl, createBunRequest(), chooseQuality, console.error);
+			const { urls, warning } = await resolveDownloadLinks(movieUrl, createBunRequest(), chooseQuality, console.error);
 			if (warning) console.error(warning);
-			console.log(url);
+			for (const url of urls) console.log(url);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			console.error(`Could not resolve Fojik download: ${message}`);
