@@ -1,5 +1,6 @@
 import { createInterface } from "node:readline";
 import { createBunRequest } from "./bun-request";
+import type { DownloadEntry, ListedDownload } from "./download-listing";
 import { resolveDownloadLinks } from "./download-resolution";
 
 const usage = `Usage: bun run script.ts [movie-url]
@@ -7,28 +8,36 @@ const usage = `Usage: bun run script.ts [movie-url]
 Paste a Fojik movie page URL when prompted, or pass it as an argument.
 Example: bun run script.ts https://fojik.com/movie/movie-name/
 
-Choose a quality by number to get its download links.`;
+Choose a download by number to get its links.`;
 
-async function chooseQuality(qualities: readonly string[], sourceUrl: string, lines: AsyncIterator<string>) {
-	console.error(`Available qualities from ${sourceUrl}`);
-	for (const [index, quality] of qualities.entries()) {
-		console.error(`  ${index + 1}. ${quality}`);
+async function chooseDownload(entries: readonly DownloadEntry[], sourceUrl: string, lines: AsyncIterator<string>) {
+	console.error(`Available downloads from ${sourceUrl}`);
+	const choices: ListedDownload[] = [];
+	function printEntries(entries: readonly DownloadEntry[], indent: string) {
+		for (const entry of entries) {
+			if (entry.kind === "download") {
+				choices.push(entry);
+				console.error(`${indent}${choices.length}. ${entry.label}`);
+			} else {
+				console.error(`${indent}${entry.label}`);
+				printEntries(entry.entries, `${indent}  `);
+			}
+		}
 	}
+	printEntries(entries, "  ");
 
 	while (true) {
 		if (process.stdin.isTTY && process.stderr.isTTY) {
-			process.stderr.write("Choose a quality by number: ");
+			process.stderr.write("Choose a download by number: ");
 		} else {
-			console.error("Choose a quality by number:");
+			console.error("Choose a download by number:");
 		}
 		const { value, done } = await lines.next();
-		if (done) throw new Error("No quality selected.");
+		if (done) throw new Error("No download selected.");
 
 		const answer = value.trim();
-		const number = Number(answer);
-		if (/^\d+$/.test(answer) && number >= 1 && number <= qualities.length) {
-			return number - 1;
-		}
+		const selected = /^\d+$/.test(answer) ? choices[Number(answer) - 1] : undefined;
+		if (selected) return selected;
 		console.error("Enter one of the listed numbers.");
 	}
 }
@@ -51,9 +60,9 @@ if (import.meta.main) {
 				if (!movieUrl) throw new Error("Enter a Fojik movie page URL.");
 			}
 
-			console.error("Finding download qualities…");
-			const { urls, warning } = await resolveDownloadLinks(movieUrl, createBunRequest(), async (qualities, sourceUrl) => {
-				const selected = await chooseQuality(qualities, sourceUrl, lines);
+			console.error("Finding available downloads…");
+			const { urls, warning } = await resolveDownloadLinks(movieUrl, createBunRequest(), async (entries, sourceUrl) => {
+				const selected = await chooseDownload(entries, sourceUrl, lines);
 				input.close();
 				console.error("Resolving download links…");
 				return selected;

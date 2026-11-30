@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 
 import { isFojikUrl, parseMovieUrl } from "../download-origins";
+import type { DownloadEntry, ListedDownload } from "../download-listing";
 import { resolveDownloadLinks } from "../download-resolution";
 import { request } from "./request";
 
@@ -17,7 +18,7 @@ const description = document.querySelector<HTMLParagraphElement>("#description")
 const site = document.querySelector<HTMLSpanElement>("#site")!;
 const button = document.querySelector<HTMLButtonElement>("#resolve-download")!;
 const openFojik = document.querySelector<HTMLAnchorElement>("#open-fojik")!;
-const qualityButtons = document.querySelector<HTMLDivElement>("#qualities")!;
+const picker = document.querySelector<HTMLDivElement>("#downloads")!;
 const links = document.querySelector<HTMLUListElement>("#links")!;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -34,32 +35,49 @@ function showStatus(tone: string, heading: string, detail: string) {
 	}
 }
 
-function chooseQuality(qualities: readonly string[], sourceUrl: string) {
-	showStatus("quality", "Choose a quality", "Select the version you want to download.");
+function chooseDownload(entries: readonly DownloadEntry[], sourceUrl: string) {
+	showStatus("selection", "Choose a download", "Select an item to find its links.");
 	const source = document.createElement("a");
-	source.className = "quality-source";
+	source.className = "download-source";
 	source.href = sourceUrl;
 	source.target = "_blank";
 	source.rel = "noopener noreferrer";
 	source.textContent = sourceUrl;
-	source.setAttribute("aria-label", `Quality list source ${sourceUrl}`);
-	qualityButtons.append(source);
-	return new Promise<number>((resolve) => {
-		for (const [index, quality] of qualities.entries()) {
-			const option = document.createElement("button");
-			option.type = "button";
-			option.textContent = quality;
-			option.addEventListener("click", () => {
-				qualityButtons.hidden = true;
-				qualityButtons.replaceChildren();
-				showStatus("loading", "Finding download links", `Checking the links for ${quality}.`);
-				title.focus();
-				resolve(index);
-			}, { once: true });
-			qualityButtons.append(option);
+	source.setAttribute("aria-label", `Download listing source ${sourceUrl}`);
+	picker.append(source);
+	return new Promise<ListedDownload>((resolve) => {
+		function renderEntries(parent: HTMLElement, items: readonly DownloadEntry[], path: readonly string[]) {
+			for (const item of items) {
+				const labels = [...path, item.label];
+				if (item.kind === "download") {
+					const option = document.createElement("button");
+					option.type = "button";
+					option.textContent = item.label;
+					option.setAttribute("aria-label", labels.join(" › "));
+					option.addEventListener("click", () => {
+						picker.hidden = true;
+						picker.replaceChildren();
+						showStatus("loading", "Finding download links", labels.join(" › "));
+						title.focus();
+						resolve(item);
+					}, { once: true });
+					parent.append(option);
+				} else {
+					const group = document.createElement("details");
+					group.open = !path.length && item.kind === "version" && items.length === 1;
+					const summary = document.createElement("summary");
+					summary.textContent = item.label;
+					const children = document.createElement("div");
+					children.className = "download-group";
+					renderEntries(children, item.entries, labels);
+					group.append(summary, children);
+					parent.append(group);
+				}
+			}
 		}
-		qualityButtons.hidden = false;
-		qualityButtons.querySelector("button")?.focus();
+		renderEntries(picker, entries, []);
+		picker.hidden = false;
+		picker.querySelector<HTMLElement>("summary, button")?.focus();
 	});
 }
 
@@ -67,10 +85,10 @@ async function showDownload(movieUrl: string) {
 	button.hidden = true;
 	links.hidden = true;
 	links.replaceChildren();
-	showStatus("loading", "Finding qualities", "Checking the available downloads for this movie.");
+	showStatus("loading", "Finding available downloads", "Reading the download listing.");
 	title.focus();
 	try {
-		const { urls, warning } = await resolveDownloadLinks(movieUrl, request, chooseQuality, console.info);
+		const { urls, warning } = await resolveDownloadLinks(movieUrl, request, chooseDownload, console.info);
 		if (warning) {
 			showStatus("warning", urls.length ? "Manual download" : "No download links", warning);
 		} else {
@@ -115,7 +133,7 @@ if (fojikUrl) {
 	site.hidden = false;
 }
 if (movieUrl) {
-	showStatus("ready", "Movie page detected", "Find the available qualities and download links for this movie.");
+	showStatus("ready", "Movie page detected", "Find the available downloads on this page.");
 	button.addEventListener("click", () => showDownload(movieUrl.href));
 	button.hidden = false;
 } else if (fojikUrl?.pathname === "/") {

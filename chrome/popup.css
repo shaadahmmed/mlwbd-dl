@@ -93,7 +93,7 @@ body {
 
 .status-icon::before { content: "↗"; }
 [data-tone="ready"] .status-icon::before { content: "↓"; }
-[data-tone="quality"] .status-icon::before { content: "≡"; }
+[data-tone="selection"] .status-icon::before { content: "≡"; }
 [data-tone="success"] .status-icon::before { content: "✓"; }
 [data-tone="warning"] .status-icon::before,
 [data-tone="error"] .status-icon::before { content: "!"; }
@@ -133,7 +133,7 @@ p {
 }
 
 .action,
-.qualities button,
+.downloads button,
 .links a {
 	display: flex;
 	align-items: center;
@@ -161,14 +161,14 @@ p {
 }
 
 .action::after,
-.qualities button::after,
+.downloads button::after,
 .links a::after {
 	content: "↗" / "";
 	transition: transform 160ms ease;
 }
 
 button.action::after { content: "↓" / ""; }
-.qualities button::after { content: "›" / ""; }
+.downloads button::after { content: "›" / ""; }
 
 .action:hover { background: #e0d1ff; }
 
@@ -181,21 +181,21 @@ button.action::after { content: "↓" / ""; }
 .links:not([hidden]) ~ .action:hover { background: #312648; }
 
 .action:hover::after,
-.qualities button:hover::after,
+.downloads button:hover::after,
 .links a:hover::after { transform: translateX(2px); }
 
 button.action:hover::after { transform: translateY(2px); }
 
 .action:active,
-.qualities button:active,
+.downloads button:active,
 .links a:active { transform: scale(0.98); }
 
-:is(button, a):focus-visible {
+:is(button, a, summary):focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 2px;
 }
 
-.qualities,
+.downloads,
 .links {
 	display: grid;
 	gap: 8px;
@@ -206,24 +206,38 @@ button.action:hover::after { transform: translateY(2px); }
 }
 
 :root,
-.qualities,
+.downloads,
 .links {
 	scrollbar-width: thin;
 	scrollbar-color: #987cbc #1a162c;
 }
 
-.qualities {
-	grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+.downloads summary {
+	padding: 9px 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: #211b33;
+	color: var(--accent);
+	font-weight: 650;
+	cursor: pointer;
+	overflow-wrap: anywhere;
 }
 
-.quality-source {
-	grid-column: 1 / -1;
+.download-group {
+	display: grid;
+	gap: 8px;
+	margin: 6px 0 2px 8px;
+	padding-inline-start: 8px;
+	border-inline-start: 1px solid var(--border);
+}
+
+.download-source {
 	color: var(--accent);
 	font-size: 13px;
 	overflow-wrap: anywhere;
 }
 
-.qualities button,
+.downloads button,
 .links a {
 	justify-content: space-between;
 	min-width: 0;
@@ -231,7 +245,8 @@ button.action:hover::after { transform: translateY(2px); }
 	overflow-wrap: anywhere;
 }
 
-.qualities button:hover,
+.downloads summary:hover,
+.downloads button:hover,
 .links a:hover {
 	border-color: #9076bc;
 	background: #312648;

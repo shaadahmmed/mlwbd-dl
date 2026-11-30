@@ -1,4 +1,5 @@
 import { load } from "cheerio";
+import { readAnchorUrl, readDownloadListing, type DownloadEntry, type ListedDownload } from "./download-listing";
 import { isDownloadUrl, parseMovieUrl } from "./download-origins";
 
 export type DownloadRequest = (
@@ -99,7 +100,7 @@ export async function resolveDownload(
 export async function resolveDownloadLinks(
 	movieUrl: string,
 	request: DownloadRequest,
-	chooseQuality: (qualities: readonly string[], sourceUrl: string) => Promise<number>,
+	chooseDownload: (entries: readonly DownloadEntry[], sourceUrl: string) => Promise<ListedDownload>,
 	log?: DownloadLog,
 ): Promise<{ urls: readonly string[]; warning?: string }> {
 	const listingUrl = readLink(
@@ -110,31 +111,27 @@ export async function resolveDownloadLinks(
 	const context = { request, log };
 	const listing = await readPage(
 		context,
-		"Quality list",
+		"Download listing",
 		listingUrl.href,
 		"GET",
 	);
-	const qualities = readQualities(listing, log);
-	log?.(
-		`Quality list: available qualities ${JSON.stringify(
-			qualities.map(({ label, gds }) => ({ label, hasGds: Boolean(gds) })),
-		)}`,
-	);
-	if (!qualities.length)
-		throw new Error("Quality list: no download qualities were found");
+	const { entries, choices } = readDownloadListing(listing.body, listing.url);
+	log?.(`Download listing: found ${choices.length} available downloads`);
+	if (!choices.length) throw new Error("Download listing: no downloads were found");
 
-	const selected =
-		qualities[await chooseQuality(qualities.map(({ label }) => label), listing.url)];
-	if (!selected) throw new Error("Quality selection: choose a listed quality");
-	log?.(`Quality selection: chose ${JSON.stringify(selected.label)}`);
-	const url = selected.gds
-		? await resolveGdsLink(context, selected.gds)
-		: new URL(selected.url);
+	const selected = await chooseDownload(entries, listing.url);
+	if (!choices.includes(selected)) throw new Error("Download selection: choose a listed download");
+	log?.(`Download selection: chose ${JSON.stringify(selected.label)}`);
+	const gds = selected.links.find((link) => link.isGds);
+	const firstLink = selected.links[0]!.url;
+	const url = gds
+		? await resolveGdsLink(context, gds.url)
+		: new URL(firstLink);
 	const urls = await readR2Links(context, url);
 	if (urls.length) return { urls };
-	if (selected.gds) return { urls, warning: r2Unavailable };
+	if (gds) return { urls, warning: r2Unavailable };
 	return {
-		urls: [selected.url],
+		urls: [firstLink],
 		warning: `${r2Unavailable}\nNo GDS link for ${selected.label}. Use this link manually.`,
 	};
 }
@@ -199,14 +196,6 @@ async function readR2Links(context: DownloadContext, url: URL) {
 	return urls;
 }
 
-function readAnchorUrl(href: string | undefined, pageUrl: string) {
-	const text = href?.trim();
-	if (!text || text.startsWith("#")) return;
-	const url = URL.parse(text, pageUrl);
-	if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password) return;
-	return url;
-}
-
 function readLink(body: string, step: string, log?: DownloadLog) {
 	const text = body.trim();
 	log?.(
@@ -223,55 +212,6 @@ function readLink(body: string, step: string, log?: DownloadLog) {
 	}
 	log?.(`${step}: validated HTTP(S) link on ${url.origin}`);
 	return url;
-}
-
-function readQualities(page: DownloadResponse, log?: DownloadLog) {
-	const $ = load(page.body);
-	const rows = ":is(li, p):has(strong):has(a[href])";
-	const content = $("main .entry-content");
-	const candidates = content.length ? content.find(rows) : $(rows);
-	log?.(
-		`Quality list: found ${candidates.length} li or p elements containing strong text and links`,
-	);
-	const qualities = new Map<
-		string,
-		{ label: string; url: string; gds?: string }
-	>();
-	for (const row of candidates) {
-		const label = $(row)
-			.find("strong")
-			.toArray()
-			.filter(
-				(strong) =>
-					$(strong).closest(rows)[0] === row && !$(strong).parents("a").length,
-			)
-			.map((strong) => {
-				const text = $(strong).clone();
-				text.find("a").remove();
-				return text
-					.text()
-					.replace(/[\s:|]+$/, "")
-					.replace(/\s+/g, " ")
-					.trim();
-			})
-			.find(Boolean);
-		if (!label) continue;
-
-		for (const anchor of $(row).find("a[href]")) {
-			if ($(anchor).closest(rows)[0] !== row) continue;
-			const url = readAnchorUrl($(anchor).attr("href"), page.url);
-			if (!url) continue;
-
-			const quality = qualities.get(label) ?? { label, url: url.href };
-			if (
-				/\bGDS\b/i.test(`${$(anchor).text()} ${$(anchor).attr("title") ?? ""}`)
-			) {
-				quality.gds ??= url.href;
-			}
-			qualities.set(label, quality);
-		}
-	}
-	return [...qualities.values()];
 }
 
 async function send(
