@@ -99,7 +99,7 @@ export async function resolveDownload(
 export async function resolveDownloadLinks(
 	movieUrl: string,
 	request: DownloadRequest,
-	chooseQuality: (qualities: readonly string[]) => Promise<number>,
+	chooseQuality: (qualities: readonly string[], sourceUrl: string) => Promise<number>,
 	log?: DownloadLog,
 ): Promise<{ urls: readonly string[]; warning?: string }> {
 	const listingUrl = readLink(
@@ -124,7 +124,7 @@ export async function resolveDownloadLinks(
 		throw new Error("Quality list: no download qualities were found");
 
 	const selected =
-		qualities[await chooseQuality(qualities.map(({ label }) => label))];
+		qualities[await chooseQuality(qualities.map(({ label }) => label), listing.url)];
 	if (!selected) throw new Error("Quality selection: choose a listed quality");
 	log?.(`Quality selection: chose ${JSON.stringify(selected.label)}`);
 	const url = selected.gds

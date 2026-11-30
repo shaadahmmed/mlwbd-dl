@@ -8,7 +8,7 @@ test("retries invalid quality choices and prints plain links when stdout is pipe
 
 	expect(cli.stderr.toString()).toBe([
 		"Finding download qualities…",
-		"Available qualities",
+		"Available qualities from https://fojik.com/qualities",
 		"  1. 720p",
 		"  2. 1080p",
 		...Array(3).fill("Choose a quality by number:\nEnter one of the listed numbers."),

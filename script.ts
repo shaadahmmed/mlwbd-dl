@@ -9,8 +9,8 @@ Example: bun run script.ts https://fojik.com/movie/movie-name/
 
 Choose a quality by number to get its download links.`;
 
-async function chooseQuality(qualities: readonly string[], lines: AsyncIterator<string>) {
-	console.error("Available qualities");
+async function chooseQuality(qualities: readonly string[], sourceUrl: string, lines: AsyncIterator<string>) {
+	console.error(`Available qualities from ${sourceUrl}`);
 	for (const [index, quality] of qualities.entries()) {
 		console.error(`  ${index + 1}. ${quality}`);
 	}
@@ -52,8 +52,8 @@ if (import.meta.main) {
 			}
 
 			console.error("Finding download qualities…");
-			const { urls, warning } = await resolveDownloadLinks(movieUrl, createBunRequest(), async (qualities) => {
-				const selected = await chooseQuality(qualities, lines);
+			const { urls, warning } = await resolveDownloadLinks(movieUrl, createBunRequest(), async (qualities, sourceUrl) => {
+				const selected = await chooseQuality(qualities, sourceUrl, lines);
 				input.close();
 				console.error("Resolving download links…");
 				return selected;

@@ -34,8 +34,16 @@ function showStatus(tone: string, heading: string, detail: string) {
 	}
 }
 
-function chooseQuality(qualities: readonly string[]) {
+function chooseQuality(qualities: readonly string[], sourceUrl: string) {
 	showStatus("quality", "Choose a quality", "Select the version you want to download.");
+	const source = document.createElement("a");
+	source.className = "quality-source";
+	source.href = sourceUrl;
+	source.target = "_blank";
+	source.rel = "noopener noreferrer";
+	source.textContent = sourceUrl;
+	source.setAttribute("aria-label", `Quality list source ${sourceUrl}`);
+	qualityButtons.append(source);
 	return new Promise<number>((resolve) => {
 		for (const [index, quality] of qualities.entries()) {
 			const option = document.createElement("button");

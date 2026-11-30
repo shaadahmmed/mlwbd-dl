@@ -216,6 +216,13 @@ button.action:hover::after { transform: translateY(2px); }
 	grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 }
 
+.quality-source {
+	grid-column: 1 / -1;
+	color: var(--accent);
+	font-size: 13px;
+	overflow-wrap: anywhere;
+}
+
 .qualities button,
 .links a {
 	justify-content: space-between;

@@ -128,8 +128,9 @@ test.each([
 		},
 	]);
 
-	const resolved = await resolveDownloadLinks(movieUrl, request, async (qualities) => {
+	const resolved = await resolveDownloadLinks(movieUrl, request, async (qualities, sourceUrl) => {
 		expect(qualities).toEqual(["720p", "1080p"]);
+		expect(sourceUrl).toBe(qualityList.url);
 		expect(requests).toHaveLength(6);
 		return 1;
 	}, (line) => logs.push(line));
