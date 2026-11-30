@@ -20,7 +20,7 @@ Honor the form method and resolve relative actions against the effective URL of 
 
 ## Entry points and verification
 
-- **Bun.** Add `bun run script.ts <movie-url>` and preserve the existing movie listing when called without arguments.
+- **Bun.** Run `bun run script.ts <movie-url>`. If the URL is missing, print usage to stderr and exit with status 1.
 - **Chrome.** Add a Manifest V3 popup with a **Resolve download** action for the active movie tab. Build the host permissions from the resolver’s allowed origins. The observed forms target `search.technews24.site` and `sharelink-1.shop`.
-- **Fixture test.** Call the resolver with a fixture adapter. Assert the initial GET, all three form submissions, and the final request in order, including relative actions, encoded values, and exact response text. Keep the existing movie listing test.
+- **Fixture test.** Call the resolver with a fixture adapter. Assert the initial GET, all three form submissions, and the final request in order, including relative actions, encoded values, and exact response text.
 - **Live verification.** Verify the flow on both domains and confirm the required origins and cookie behavior before finalizing the adapters. Both Fojik domains redirect `/movies/` URLs to the singular `/movie/` route. Both return the same download form shape.

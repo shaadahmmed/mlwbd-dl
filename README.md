@@ -5,11 +5,10 @@ Install dependencies with `bun install --frozen-lockfile`.
 ## Bun
 
 ```sh
-bun run script.ts
 bun run script.ts 'https://fojik.com/movie/movie-name/'
 ```
 
-Without a URL, the script lists movies as JSON. Pass a movie page URL from `fojik.com` or `fojik.site` to resolve its first download option and write the final response to stdout. The resolver accepts both `/movie/` and `/movies/` URLs, with or without a trailing slash.
+Pass a movie page URL from `fojik.com` or `fojik.site` to resolve its first download option and write the final response to stdout. The resolver accepts both `/movie/` and `/movies/` URLs, with or without a trailing slash.
 
 ## Chrome
 
