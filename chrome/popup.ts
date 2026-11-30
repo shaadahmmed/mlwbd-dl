@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 import { parseMovieUrl } from "../download-origins";
-import { resolveDownloadLink } from "../download-resolution";
+import { resolveDownloadLinks } from "../download-resolution";
 import { request } from "./request";
 
 declare const chrome: {
@@ -36,14 +36,17 @@ async function showDownload(movieUrl: string) {
 	button.disabled = true;
 	result.textContent = "Resolving…";
 	try {
-		const { url, warning } = await resolveDownloadLink(movieUrl, request, chooseQuality, console.info);
-		const link = document.createElement("a");
-		link.href = url;
-		link.textContent = url;
-		link.target = "_blank";
-		link.rel = "noopener noreferrer";
+		const { urls, warning } = await resolveDownloadLinks(movieUrl, request, chooseQuality, console.info);
 		result.textContent = warning ? `${warning}\n` : "";
-		result.append(link);
+		for (const [index, url] of urls.entries()) {
+			const link = document.createElement("a");
+			link.href = url;
+			link.textContent = url;
+			link.target = "_blank";
+			link.rel = "noopener noreferrer";
+			if (index > 0) result.append("\n");
+			result.append(link);
+		}
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
 		console.error(message);

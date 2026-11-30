@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resolveDownload, resolveDownloadLink, type DownloadRequest } from "./download-resolution";
+import { resolveDownload, resolveDownloadLinks, type DownloadRequest } from "./download-resolution";
 
 const movieUrl = "https://fojik.com/movies/a-film/";
 const moviePage = `
@@ -59,8 +59,20 @@ const qualityList = {
 		</div></main><p><strong>Contact us <a href="/contact">Email</a></strong></p>`,
 };
 
-test("follows only the chosen quality's GDS link and submits both verification forms", async () => {
-	const finalUrl = "https://drive.google.com/file/d/fixture/view";
+test.each([
+	{
+		name: "returns all matching R2 download links",
+		buttons: `<a class="btn btn-primary" href="https://files.example/first">R2 Direct Download</a>
+			<a class="btn" href="second"><span>R2</span><span>Download</span></a>`,
+		result: { urls: ["https://files.example/first", "https://boabd.com/downloads/fixture/second"] },
+	},
+	{
+		name: "reports when R2 download links are unavailable",
+		buttons: "",
+		result: { urls: [], warning: "R2 download is not available" },
+	},
+])("$name for the chosen GDS quality", async ({ buttons, result }) => {
+	const finalUrl = "https://boabd.com/file/fixture?token=file-token";
 	const logs: string[] = [];
 	const { request, requests } = fixture([
 		...flow(), qualityList,
@@ -105,15 +117,24 @@ test("follows only the chosen quality's GDS link and submits both verification f
 			</script>`,
 		},
 		{ status: 200, url: "https://sharelink-3.shop/l/api/m", body: `\n${finalUrl}\n` },
+		{
+			status: 200,
+			url: "https://boabd.com/downloads/fixture/",
+			body: `${buttons}
+				<a class="btn" href="/mirror">Mirror Download</a>
+				<a class="btn" href="/status">R2 Status</a>
+				<a class="btn-primary" href="/decoy">R2 Download</a>
+				<a class="btn" href="javascript:void(0)">R2 Download</a>`,
+		},
 	]);
 
-	const result = await resolveDownloadLink(movieUrl, request, async (qualities) => {
+	const resolved = await resolveDownloadLinks(movieUrl, request, async (qualities) => {
 		expect(qualities).toEqual(["720p", "1080p"]);
 		expect(requests).toHaveLength(6);
 		return 1;
 	}, (line) => logs.push(line));
 
-	expect(result).toEqual({ url: finalUrl });
+	expect(resolved).toEqual(result);
 	expect(requests.slice(5)).toEqual([
 		["https://fojik.site/result?one=two", "GET"],
 		["https://en.technews24.site/go2.php?file=1", "GET"],
@@ -134,6 +155,7 @@ test("follows only the chosen quality's GDS link and submits both verification f
 				Referer: "https://sharelink-3.shop/dld2/?ticket=fixture-ticket",
 			},
 		],
+		[finalUrl, "POST", "clouddownload=", { Referer: finalUrl }],
 	]);
 	expect(logs).toContain('Quality list: available qualities [{"label":"720p","hasGds":false},{"label":"1080p","hasGds":true}]');
 	expect(logs).toContain('Quality selection: chose "1080p"');
@@ -143,26 +165,27 @@ test("follows only the chosen quality's GDS link and submits both verification f
 	expect(logs).toContain("GDS download page: parsed the JSON download handler");
 	expect(logs).toContain("GDS download endpoint: POST https://sharelink-3.shop/l/api/m");
 	expect(logs).toContain('GDS download endpoint request headers: {"X-Requested-With":"XMLHttpRequest","Content-Type":"application/json","Accept":"application/json","Referer":"https://sharelink-3.shop/dld2/?[redacted]"}');
-	expect(logs.at(-1)).toBe("GDS download endpoint: validated HTTP(S) link on https://drive.google.com");
-	expect(logs.join("\n")).not.toMatch(/id=1|current\+token|fixture%2B%3D%3D/);
+	expect(logs).toContain("GDS download endpoint: validated HTTP(S) link on https://boabd.com");
+	expect(logs.join("\n")).not.toMatch(/id=1|current\+token|fixture%2B%3D%3D|file-token/);
 });
 
-test("returns a manual URL when the chosen quality has no GDS link", async () => {
-	const { request, requests } = fixture([...flow(), qualityList]);
-	const logs: string[] = [];
+test("keeps the manual URL when a selected link without GDS rejects the R2 POST", async () => {
+	const mirrorUrl = "https://fojik.site/mirror";
+	const { request, requests } = fixture([
+		...flow(), qualityList, { status: 405, url: mirrorUrl, body: "<p>Mirror</p>" },
+	]);
 
-	expect(await resolveDownloadLink(movieUrl, request, async () => 0, (line) => logs.push(line))).toEqual({
-		url: "https://fojik.site/mirror",
-		warning: "No GDS link for 720p. Use this link manually.",
+	expect(await resolveDownloadLinks(movieUrl, request, async () => 0)).toEqual({
+		urls: [mirrorUrl],
+		warning: "R2 download is not available\nNo GDS link for 720p. Use this link manually.",
 	});
-	expect(logs.at(-1)).toBe("Quality selection: no GDS link, returning a manual link on https://fojik.site");
-	expect(requests).toHaveLength(6);
+	expect(requests.slice(6)).toEqual([[mirrorUrl, "POST", "clouddownload=", { Referer: mirrorUrl }]]);
 });
 
 test("rejects a non-link from the first download endpoint before asking for quality", async () => {
 	const { request, requests } = fixture(flow(downloadScript, "<html>Try again</html>"));
 
-	await expect(resolveDownloadLink(movieUrl, request, async () => {
+	await expect(resolveDownloadLinks(movieUrl, request, async () => {
 		throw new Error("Unexpected quality prompt");
 	})).rejects.toThrow("Download endpoint: expected a plain-text HTTP(S) link");
 	expect(requests).toHaveLength(5);
