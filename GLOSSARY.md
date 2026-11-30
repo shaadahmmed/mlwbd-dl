@@ -1,6 +1,6 @@
 # Fojik downloads
 
-This project lists movies on Fojik and resolves their download options.
+This project resolves download options for Fojik movie pages.
 
 ## Language
 

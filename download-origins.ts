@@ -1,0 +1,20 @@
+const fojikOrigins = ["https://fojik.com", "https://fojik.site"];
+
+export const downloadOrigins = [
+	...fojikOrigins,
+	"https://search.technews24.site",
+	"https://sharelink-1.shop",
+	"https://freethemesy.shop",
+];
+
+export function isDownloadUrl(url: URL) {
+	return !url.username && !url.password && downloadOrigins.includes(url.origin);
+}
+
+export function parseMovieUrl(input: string) {
+	const url = URL.parse(input);
+	if (!url || !isDownloadUrl(url) || !fojikOrigins.includes(url.origin)) return null;
+	if (!/^\/movies?\/[^/]+\/?$/.test(url.pathname)) return null;
+	url.hash = "";
+	return url;
+}
