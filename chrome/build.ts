@@ -17,4 +17,5 @@ await Bun.build({ entrypoints: ["chrome/popup.ts"], target: "browser", outdir })
 await Promise.all([
 	Bun.write(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`),
 	Bun.write(`${outdir}/popup.html`, Bun.file("chrome/popup.html")),
+	Bun.write(`${outdir}/popup.css`, Bun.file("chrome/popup.css")),
 ]);

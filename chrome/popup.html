@@ -2,19 +2,29 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<title>Fojik downloads</title>
-		<style>
-			body { margin: 16px; min-width: 320px; font: 14px system-ui, sans-serif; }
-			button { font: inherit; }
-			#qualities { display: flex; flex-wrap: wrap; gap: 8px; }
-			pre { max-height: 360px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
-			pre:empty { margin: 0; }
-		</style>
+		<link rel="stylesheet" href="popup.css">
 	</head>
 	<body>
-		<button id="resolve-download" type="button" disabled>Resolve download</button>
-		<pre id="result" aria-live="polite"></pre>
-		<div id="qualities"></div>
+		<header class="header">
+			<span class="brand-icon" aria-hidden="true">↓</span>
+			<strong>Fojik <span>Downloads</span></strong>
+			<span id="site" class="site" hidden></span>
+		</header>
+		<main id="view">
+			<section id="status" class="status" data-tone="loading" aria-labelledby="title">
+				<div class="status-icon" aria-hidden="true"></div>
+				<div role="status" aria-atomic="true">
+					<h1 id="title" tabindex="-1">Checking this tab</h1>
+					<p id="description">Looking for a Fojik movie page.</p>
+				</div>
+			</section>
+			<div id="qualities" class="qualities" role="group" aria-label="Download qualities" hidden></div>
+			<ul id="links" class="links" aria-label="Download links" hidden></ul>
+			<button id="resolve-download" class="action" type="button" hidden>Resolve download</button>
+			<a id="open-fojik" class="action" target="_blank" rel="noopener noreferrer" hidden>Open Fojik</a>
+		</main>
 		<script src="popup.js" type="module"></script>
 	</body>
 </html>
