@@ -8,7 +8,7 @@ if (import.meta.main) {
 		process.exitCode = 1;
 	} else {
 		try {
-			const body = await resolveDownload(movieUrl, createBunRequest());
+			const body = await resolveDownload(movieUrl, createBunRequest(), console.error);
 			process.stdout.write(body);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);

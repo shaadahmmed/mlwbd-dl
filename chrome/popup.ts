@@ -12,11 +12,13 @@ declare const chrome: {
 const button = document.querySelector<HTMLButtonElement>("#resolve-download")!;
 const result = document.querySelector<HTMLPreElement>("#result")!;
 
-const request: DownloadRequest = async (url, method, body) => {
+const request: DownloadRequest = async (url, method, body, requestHeaders) => {
+	const headers = new Headers(requestHeaders);
+	if (body !== undefined) headers.set("Content-Type", "application/x-www-form-urlencoded");
 	const response = await fetch(url, {
 		method,
 		body,
-		headers: body === undefined ? undefined : { "Content-Type": "application/x-www-form-urlencoded" },
+		headers,
 		credentials: "include",
 		signal: AbortSignal.timeout(15_000),
 	});
@@ -27,7 +29,7 @@ async function showDownload(movieUrl: string) {
 	button.disabled = true;
 	result.textContent = "Resolving…";
 	try {
-		result.textContent = await resolveDownload(movieUrl, request);
+		result.textContent = await resolveDownload(movieUrl, request, console.info);
 	} catch (error) {
 		result.textContent = error instanceof Error ? error.message : String(error);
 	} finally {

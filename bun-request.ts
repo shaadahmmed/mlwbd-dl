@@ -7,13 +7,13 @@ const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 export function createBunRequest(): DownloadRequest {
 	const cookies = new CookieJar();
 
-	return async (destination, method, body) => {
+	return async (destination, method, body, requestHeaders) => {
 		const signal = AbortSignal.timeout(15_000);
 		let url = new URL(destination);
 		for (let redirects = 0; redirects <= 20; redirects++) {
 			if (!isDownloadUrl(url)) throw new Error(`unsupported request origin ${url.origin}`);
 
-			const headers = new Headers();
+			const headers = new Headers(requestHeaders);
 			const cookie = cookies.getCookieStringSync(url.href);
 			if (cookie) headers.set("Cookie", cookie);
 			if (body !== undefined) headers.set("Content-Type", "application/x-www-form-urlencoded");

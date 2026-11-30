@@ -4,6 +4,7 @@ export const downloadOrigins = [
 	...fojikOrigins,
 	"https://search.technews24.site",
 	"https://sharelink-1.shop",
+	"https://freethemesy.shop",
 ];
 
 export function isDownloadUrl(url: URL) {
