@@ -9,6 +9,8 @@ export type DownloadRequest = (
 	headers?: Record<string, string>,
 ) => Promise<{ status: number; url: string; body: string }>;
 
+export type DownloadLinks = { urls: readonly string[]; warning?: string };
+
 type DownloadResponse = Awaited<ReturnType<DownloadRequest>>;
 type DownloadLog = (message: string) => void;
 type DownloadContext = { request: DownloadRequest; log?: DownloadLog };
@@ -97,12 +99,11 @@ export async function resolveDownload(
 	return response.body;
 }
 
-export async function resolveDownloadLinks(
+export async function resolveDownloadListing(
 	movieUrl: string,
 	request: DownloadRequest,
-	chooseDownload: (entries: readonly DownloadEntry[], sourceUrl: string) => Promise<ListedDownload>,
 	log?: DownloadLog,
-): Promise<{ urls: readonly string[]; warning?: string }> {
+) {
 	const listingUrl = readLink(
 		await resolveDownload(movieUrl, request, log),
 		"Download endpoint",
@@ -119,8 +120,27 @@ export async function resolveDownloadLinks(
 	log?.(`Download listing: found ${choices.length} available downloads`);
 	if (!choices.length) throw new Error("Download listing: no downloads were found");
 
-	const selected = await chooseDownload(entries, listing.url);
+	return { entries, choices, sourceUrl: listing.url };
+}
+
+export async function resolveDownloadLinks(
+	movieUrl: string,
+	request: DownloadRequest,
+	chooseDownload: (entries: readonly DownloadEntry[], sourceUrl: string) => Promise<ListedDownload>,
+	log?: DownloadLog,
+): Promise<DownloadLinks> {
+	const { entries, choices, sourceUrl } = await resolveDownloadListing(movieUrl, request, log);
+	const selected = await chooseDownload(entries, sourceUrl);
 	if (!choices.includes(selected)) throw new Error("Download selection: choose a listed download");
+	return resolveListedDownload(selected, request, log);
+}
+
+export async function resolveListedDownload(
+	selected: ListedDownload,
+	request: DownloadRequest,
+	log?: DownloadLog,
+): Promise<DownloadLinks> {
+	const context = { request, log };
 	log?.(`Download selection: chose ${JSON.stringify(selected.label)}`);
 	const gds = selected.links.find((link) => link.isGds);
 	const firstLink = selected.links[0]!.url;

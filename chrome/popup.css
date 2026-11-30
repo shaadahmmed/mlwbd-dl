@@ -134,7 +134,7 @@ p {
 
 .action,
 .downloads button,
-.links a {
+.link-actions :is(button, a) {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -161,34 +161,35 @@ p {
 }
 
 .action::after,
-.downloads button::after,
-.links a::after {
+.downloads button::after {
 	content: "↗" / "";
 	transition: transform 160ms ease;
 }
 
 button.action::after { content: "↓" / ""; }
+#resolve-download.secondary::after { content: "↻" / ""; }
+#back::after { content: "←" / ""; }
 .downloads button::after { content: "›" / ""; }
 
 .action:hover { background: #e0d1ff; }
 
-.links:not([hidden]) ~ .action {
+.action.secondary {
 	border-color: var(--border);
 	background: transparent;
 	color: var(--accent);
 }
 
-.links:not([hidden]) ~ .action:hover { background: #312648; }
+.action.secondary:hover { background: #312648; }
 
 .action:hover::after,
-.downloads button:hover::after,
-.links a:hover::after { transform: translateX(2px); }
+.downloads button:hover::after { transform: translateX(2px); }
 
-button.action:hover::after { transform: translateY(2px); }
+#resolve-download:not(.secondary):hover::after { transform: translateY(2px); }
+#back:hover::after { transform: translateX(-2px); }
 
 .action:active,
 .downloads button:active,
-.links a:active { transform: scale(0.98); }
+.link-actions :is(button, a):active { transform: scale(0.98); }
 
 :is(button, a, summary):focus-visible {
 	outline: 2px solid var(--accent);
@@ -231,14 +232,8 @@ button.action:hover::after { transform: translateY(2px); }
 	border-inline-start: 1px solid var(--border);
 }
 
-.download-source {
-	color: var(--accent);
-	font-size: 13px;
-	overflow-wrap: anywhere;
-}
-
 .downloads button,
-.links a {
+.link-actions :is(button, a) {
 	justify-content: space-between;
 	min-width: 0;
 	background: #211b33;
@@ -247,7 +242,7 @@ button.action:hover::after { transform: translateY(2px); }
 
 .downloads summary:hover,
 .downloads button:hover,
-.links a:hover {
+.link-actions :is(button, a):hover {
 	border-color: #9076bc;
 	background: #312648;
 }
@@ -256,13 +251,46 @@ button.action:hover::after { transform: translateY(2px); }
 	list-style: none;
 }
 
-.links a span { min-width: 0; }
+.links li {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	padding: 12px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: #1a162c;
+}
 
-.links small {
-	display: block;
+.link-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	column-gap: 8px;
+}
+
+.link-actions a {
+	flex: 1;
+	justify-content: center;
+}
+
+.link-actions .copy-link {
+	justify-content: center;
+	flex: 0 0 44px;
+	padding: 0;
+}
+
+.link-actions span {
+	flex-basis: 100%;
 	color: var(--muted);
-	font-size: 11px;
-	font-weight: 400;
+	font-size: 12px;
+}
+
+.link-actions span:not(:empty) { margin-top: 8px; }
+
+.link-address {
+	color: var(--accent);
+	font-size: 12px;
+	overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {

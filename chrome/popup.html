@@ -20,11 +20,19 @@
 					<p id="description">Looking for a Fojik movie page.</p>
 				</div>
 			</section>
+			<a id="collection" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open collection page</a>
 			<div id="downloads" class="downloads" role="group" aria-label="Available downloads" hidden></div>
 			<ul id="links" class="links" aria-label="Download links" hidden></ul>
+			<button id="back" class="action secondary" type="button" hidden>Back to downloads</button>
 			<button id="resolve-download" class="action" type="button" hidden>Resolve download</button>
 			<a id="open-fojik" class="action" target="_blank" rel="noopener noreferrer" hidden>Open Fojik</a>
 		</main>
+		<template id="copy-icon">
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+				<rect x="8" y="8" width="12" height="12" rx="2"/>
+				<path d="M6 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+			</svg>
+		</template>
 		<script src="popup.js" type="module"></script>
 	</body>
 </html>
