@@ -16,7 +16,10 @@ export function createBunRequest(): DownloadRequest {
 			const headers = new Headers(requestHeaders);
 			const cookie = cookies.getCookieStringSync(url.href);
 			if (cookie) headers.set("Cookie", cookie);
-			if (body !== undefined) headers.set("Content-Type", "application/x-www-form-urlencoded");
+			if (body === undefined) headers.delete("Content-Type");
+			else if (!headers.has("Content-Type")) {
+				headers.set("Content-Type", "application/x-www-form-urlencoded");
+			}
 
 			const response = await fetch(url, { method, body, headers, signal, redirect: "manual" });
 			for (const value of response.headers.getSetCookie()) {

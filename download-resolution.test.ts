@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resolveDownload, type DownloadRequest } from "./download-resolution";
+import { resolveDownload, resolveDownloadLink, type DownloadRequest } from "./download-resolution";
 
 const movieUrl = "https://fojik.com/movies/a-film/";
 const moviePage = `
@@ -48,6 +48,126 @@ function flow(script = downloadScript, body = finalBody) {
 	];
 }
 
+const qualityList = {
+	status: 200,
+	url: "https://fojik.site/packs/a-film/",
+	body: `<main><div class="entry-content">
+		<ul><li><strong>720p</strong> <a href="/mirror">Mirror</a></li></ul>
+		<section><p><strong>1080p <a href="/other">Mirror</a></strong></p>
+		<p><strong>1080p : <a href="https://en.technews24.site/go2.php?file=1"><span>GDS</span> Link</a> | <a href="/other">Mirror</a></strong></p></section>
+		<p><strong>2160p</strong> <a href="javascript:void(0)">GDS</a></p>
+		</div></main><p><strong>Contact us <a href="/contact">Email</a></strong></p>`,
+};
+
+test("follows only the chosen quality's GDS link and submits both verification forms", async () => {
+	const finalUrl = "https://drive.google.com/file/d/fixture/view";
+	const logs: string[] = [];
+	const { request, requests } = fixture([
+		...flow(), qualityList,
+		{
+			status: 200,
+			url: "https://freethemesy.shop/gds/",
+			body: `<form id="verifying-source" action="https://sharelink-3.shop/dld2.php" method="post">
+				<input type="hidden" name="FU5" value="fixture+==">
+			</form>`,
+		},
+		{
+			status: 200,
+			url: "https://sharelink-3.shop/dld2.php?id=1",
+			body: `<form id="verifying-soruce" action="./finish" method="get">
+				<input name="confirm" value="fixture &amp; token"><input name="confirm">
+			</form>`,
+		},
+		{
+			status: 200,
+			url: "https://sharelink-3.shop/dld2/?ticket=fixture-ticket",
+			body: `<script>
+				async function postData(url = '', data = {}) {
+					return (await fetch(url, {
+						method: 'POST',
+						headers: {
+							'Content-Type': 'application/json',
+							'Accept': 'application/json',
+							'X-Requested-With': 'XMLHttpRequest'
+						},
+						body: JSON.stringify(data)
+					})).text();
+				}
+				function generateDownloadLink(e) {
+					e.preventDefault();
+					var dbutn = document.querySelector('.butt');
+					var sss = 'current+token=';
+					var vurl = atob('L2wvYXBpL20');
+					var vdata = { s: sss, v: 'current-version' };
+					dbutn.classList.add('button--loading');
+					postData(vurl, vdata).then((data) => { location.href = data; });
+				}
+			</script>`,
+		},
+		{ status: 200, url: "https://sharelink-3.shop/l/api/m", body: `\n${finalUrl}\n` },
+	]);
+
+	const result = await resolveDownloadLink(movieUrl, request, async (qualities) => {
+		expect(qualities).toEqual(["720p", "1080p"]);
+		expect(requests).toHaveLength(6);
+		return 1;
+	}, (line) => logs.push(line));
+
+	expect(result).toEqual({ url: finalUrl });
+	expect(requests.slice(5)).toEqual([
+		["https://fojik.site/result?one=two", "GET"],
+		["https://en.technews24.site/go2.php?file=1", "GET"],
+		[
+			"https://sharelink-3.shop/dld2.php", "POST", "FU5=fixture%2B%3D%3D",
+			{ Referer: "https://en.technews24.site/" },
+		],
+		[
+			"https://sharelink-3.shop/finish?confirm=fixture+%26+token&confirm=", "GET", undefined,
+			{ Referer: "https://sharelink-3.shop/dld2.php?id=1" },
+		],
+		[
+			"https://sharelink-3.shop/l/api/m", "POST", '{"s":"current+token=","v":"current-version"}',
+			{
+				"X-Requested-With": "XMLHttpRequest",
+				"Content-Type": "application/json",
+				Accept: "application/json",
+				Referer: "https://sharelink-3.shop/dld2/?ticket=fixture-ticket",
+			},
+		],
+	]);
+	expect(logs).toContain('Quality list: available qualities [{"label":"720p","hasGds":false},{"label":"1080p","hasGds":true}]');
+	expect(logs).toContain('Quality selection: chose "1080p"');
+	expect(logs).toContain('GDS verification form: submitting fields ["FU5"]');
+	expect(logs).toContain('GDS verification form request headers: {"Referer":"https://en.technews24.site/"}');
+	expect(logs).toContain('GDS confirmation form request headers: {"Referer":"https://sharelink-3.shop/dld2.php?[redacted]"}');
+	expect(logs).toContain("GDS download page: parsed the JSON download handler");
+	expect(logs).toContain("GDS download endpoint: POST https://sharelink-3.shop/l/api/m");
+	expect(logs).toContain('GDS download endpoint request headers: {"X-Requested-With":"XMLHttpRequest","Content-Type":"application/json","Accept":"application/json","Referer":"https://sharelink-3.shop/dld2/?[redacted]"}');
+	expect(logs.at(-1)).toBe("GDS download endpoint: validated HTTP(S) link on https://drive.google.com");
+	expect(logs.join("\n")).not.toMatch(/id=1|current\+token|fixture%2B%3D%3D/);
+});
+
+test("returns a manual URL when the chosen quality has no GDS link", async () => {
+	const { request, requests } = fixture([...flow(), qualityList]);
+	const logs: string[] = [];
+
+	expect(await resolveDownloadLink(movieUrl, request, async () => 0, (line) => logs.push(line))).toEqual({
+		url: "https://fojik.site/mirror",
+		warning: "No GDS link for 720p. Use this link manually.",
+	});
+	expect(logs.at(-1)).toBe("Quality selection: no GDS link, returning a manual link on https://fojik.site");
+	expect(requests).toHaveLength(6);
+});
+
+test("rejects a non-link from the first download endpoint before asking for quality", async () => {
+	const { request, requests } = fixture(flow(downloadScript, "<html>Try again</html>"));
+
+	await expect(resolveDownloadLink(movieUrl, request, async () => {
+		throw new Error("Unexpected quality prompt");
+	})).rejects.toThrow("Download endpoint: expected a plain-text HTTP(S) link");
+	expect(requests).toHaveLength(5);
+});
+
 test("resolves the first download option and returns the final body verbatim", async () => {
 	const { request, requests } = fixture(flow());
 	const logs: string[] = [];
@@ -69,16 +189,20 @@ test("resolves the first download option and returns the final body verbatim", a
 		"Movie page: GET https://fojik.com/movies/a-film/",
 		"Movie page: HTTP 200 from https://fojik.com/movie/a-film/",
 		"Download option: looking for div#download tbody:first tr:first form",
+		'Download option: submitting fields ["file","file","empty"]',
 		"Download option: POST https://fojik.com/movie/start",
 		"Download option: HTTP 200 from https://fojik.site/forms/second/",
 		"Intermediate form: looking for form",
+		'Intermediate form: submitting fields ["q","empty"]',
 		"Intermediate form: GET https://fojik.site/forms/second/submit",
 		"Intermediate form: HTTP 200 from https://fojik.site/forms/verify/",
 		"Verification form: looking for form:is(#verifying-soruce, #verifying-source)",
+		'Verification form: submitting fields ["confirm","confirm"]',
 		"Verification form: POST https://fojik.site/forms/finish",
 		"Verification form: HTTP 200 from https://fojik.site/download/",
 		"Download page: reading download handler",
 		"Download endpoint: POST https://fojik.site/new/l/api/m",
+		'Download endpoint request headers: {"X-Requested-With":"XMLHttpRequest"}',
 		"Download endpoint request body: s=fixture-token&v=6b0d7514c18d0",
 		"Download endpoint: HTTP 200 from https://fojik.site/new/l/api/m",
 		`Download endpoint response body: ${JSON.stringify(finalBody)}`,

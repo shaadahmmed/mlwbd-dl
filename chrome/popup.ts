@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
 
 import { parseMovieUrl } from "../download-origins";
-import { resolveDownload, type DownloadRequest } from "../download-resolution";
+import { resolveDownloadLink } from "../download-resolution";
+import { request } from "./request";
 
 declare const chrome: {
 	tabs: {
@@ -11,27 +12,42 @@ declare const chrome: {
 
 const button = document.querySelector<HTMLButtonElement>("#resolve-download")!;
 const result = document.querySelector<HTMLPreElement>("#result")!;
+const qualityButtons = document.querySelector<HTMLDivElement>("#qualities")!;
 
-const request: DownloadRequest = async (url, method, body, requestHeaders) => {
-	const headers = new Headers(requestHeaders);
-	if (body !== undefined) headers.set("Content-Type", "application/x-www-form-urlencoded");
-	const response = await fetch(url, {
-		method,
-		body,
-		headers,
-		credentials: "include",
-		signal: AbortSignal.timeout(15_000),
+function chooseQuality(qualities: readonly string[]) {
+	result.textContent = "Choose a quality.";
+	return new Promise<number>((resolve) => {
+		for (const [index, quality] of qualities.entries()) {
+			const option = document.createElement("button");
+			option.type = "button";
+			option.textContent = quality;
+			option.addEventListener("click", () => {
+				qualityButtons.replaceChildren();
+				result.textContent = "Resolving…";
+				resolve(index);
+			}, { once: true });
+			qualityButtons.append(option);
+		}
+		qualityButtons.querySelector("button")?.focus();
 	});
-	return { status: response.status, url: response.url, body: await response.text() };
-};
+}
 
 async function showDownload(movieUrl: string) {
 	button.disabled = true;
 	result.textContent = "Resolving…";
 	try {
-		result.textContent = await resolveDownload(movieUrl, request, console.info);
+		const { url, warning } = await resolveDownloadLink(movieUrl, request, chooseQuality, console.info);
+		const link = document.createElement("a");
+		link.href = url;
+		link.textContent = url;
+		link.target = "_blank";
+		link.rel = "noopener noreferrer";
+		result.textContent = warning ? `${warning}\n` : "";
+		result.append(link);
 	} catch (error) {
-		result.textContent = error instanceof Error ? error.message : String(error);
+		const message = error instanceof Error ? error.message : String(error);
+		console.error(message);
+		result.textContent = message;
 	} finally {
 		button.disabled = false;
 	}

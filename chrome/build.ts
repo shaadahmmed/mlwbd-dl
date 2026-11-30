@@ -5,7 +5,7 @@ const manifest = {
 	manifest_version: 3,
 	name: "Fojik downloads",
 	version: "1.0.0",
-	permissions: ["activeTab"],
+	permissions: ["activeTab", "declarativeNetRequestWithHostAccess"],
 	host_permissions: downloadOrigins.map((origin) => `${origin}/*`),
 	content_security_policy: {
 		extension_pages: `script-src 'self'; object-src 'self'; connect-src ${downloadOrigins.join(" ")};`,
