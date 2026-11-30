@@ -7,6 +7,9 @@ const manifest = {
 	version: "1.0.0",
 	permissions: ["activeTab"],
 	host_permissions: downloadOrigins.map((origin) => `${origin}/*`),
+	content_security_policy: {
+		extension_pages: `script-src 'self'; object-src 'self'; connect-src ${downloadOrigins.join(" ")};`,
+	},
 	action: { default_popup: "popup.html" },
 };
 

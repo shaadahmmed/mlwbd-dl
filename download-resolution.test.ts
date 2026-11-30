@@ -88,6 +88,22 @@ test("stops when an intermediate form targets an unsupported origin", async () =
 	expect(requests).toHaveLength(2);
 });
 
+test("rejects a final response from an unsupported origin", async () => {
+	const responses = flow();
+	responses[4]!.url = "https://other.example/result";
+	const { request } = fixture(responses);
+
+	await expect(resolveDownload(movieUrl, request)).rejects.toThrow("Download endpoint: unsupported response URL");
+});
+
+test("returns the body of an unsuccessful response from the download endpoint", async () => {
+	const responses = flow();
+	responses[4]!.status = 503;
+	const { request } = fixture(responses);
+
+	expect(await resolveDownload(movieUrl, request)).toBe(finalBody);
+});
+
 test("uses the current download handler values and preserves an empty final response", async () => {
 	const script = downloadScript
 		.replace("fixture-token", "fresh +&")
@@ -103,6 +119,49 @@ test("uses the current download handler values and preserves an empty final resp
 		"POST",
 		"s=fresh+%2B%26&v=updated+value",
 	]);
+});
+
+test("reads the session and request from the download click handler's script", async () => {
+	const responses = flow();
+	responses[3]!.body = `
+		<script type="application/json">"var sss = 'unrelated-data';"</script>
+		<script>var sss = "unrelated-script";</script>
+		<script>
+			// var sss = "stale-comment";
+			const example = \`var sss = "stale-example";\`;
+			function unused() {
+				return {
+					url: atob(_0x8c3504(0x14d)),
+					type: _0x8c3504(0x155),
+					data: { s: sss, v: _0x8c3504(0x155) },
+				};
+			}
+			${downloadScript}
+		</script>`;
+	const { request, requests } = fixture(responses);
+
+	await resolveDownload(movieUrl, request);
+
+	expect(requests[4]).toEqual([
+		"https://fojik.site/new/l/api/m",
+		"POST",
+		"s=fixture-token&v=6b0d7514c18d0",
+	]);
+});
+
+test("uses a standalone session declaration when the handler script has none", async () => {
+	const handler = downloadScript.replace(/^var sss\s*=\s*"fixture-token";/, "");
+	const responses = flow();
+	responses[3]!.body = `
+		<script type="application/json">"var sss = 'unrelated-data';"</script>
+		<script>function unrelated() { var sss = "unused"; }</script>
+		<script type="text/javascript">/* session */ var sss = 'page-token';</script>
+		<script>${handler}</script>`;
+	const { request, requests } = fixture(responses);
+
+	await resolveDownload(movieUrl, request);
+
+	expect(requests[4]?.[2]).toBe("s=page-token&v=6b0d7514c18d0");
 });
 
 test.each([
