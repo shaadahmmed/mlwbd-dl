@@ -1,0 +1,17 @@
+import { downloadOrigins } from "../download-origins";
+
+const outdir = "dist/chrome";
+const manifest = {
+	manifest_version: 3,
+	name: "Fojik downloads",
+	version: "1.0.0",
+	permissions: ["activeTab"],
+	host_permissions: downloadOrigins.map((origin) => `${origin}/*`),
+	action: { default_popup: "popup.html" },
+};
+
+await Bun.build({ entrypoints: ["chrome/popup.ts"], target: "browser", outdir });
+await Promise.all([
+	Bun.write(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`),
+	Bun.write(`${outdir}/popup.html`, Bun.file("chrome/popup.html")),
+]);

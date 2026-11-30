@@ -1,7 +1,15 @@
 import axios from "axios";
 import * as cheerio from "cheerio";
+import { createBunRequest } from "./bun-request";
+import { resolveDownload } from "./download-resolution";
 
-async function main() {
+async function main(movieUrl: string | undefined) {
+	if (movieUrl !== undefined) {
+		const body = await resolveDownload(movieUrl, createBunRequest());
+		process.stdout.write(body);
+		return;
+	}
+
 	const { data } = await axios.get<string>("https://fojik.com", {
 		timeout: 15_000,
 	});
@@ -35,9 +43,11 @@ export function parseMovies(html: string) {
 }
 
 if (import.meta.main) {
-	main().catch((error: unknown) => {
+	const movieUrl = Bun.argv[2];
+	main(movieUrl).catch((error: unknown) => {
 		const message = error instanceof Error ? error.message : String(error);
-		console.error(`Could not load Fojik movies: ${message}`);
+		const action = movieUrl === undefined ? "load Fojik movies" : "resolve Fojik download";
+		console.error(`Could not ${action}: ${message}`);
 		process.exitCode = 1;
 	});
 }
