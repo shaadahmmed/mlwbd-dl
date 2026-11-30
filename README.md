@@ -19,7 +19,9 @@ In a terminal, the CLI labels the first result **Main download link** and any ot
 1. Run `bun run build:chrome`.
 2. Open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select `dist/chrome`.
 3. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
-4. Use **Show** to reveal an R2 link, **Download** to follow a manual link, the copy icon to copy either link, or **Back to downloads** to choose another item. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
+4. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
+
+On a tab outside Fojik, select **Open Fojik** to open the catalog in a new tab.
 
 Both entry points display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.
 

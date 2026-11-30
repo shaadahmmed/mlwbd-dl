@@ -148,7 +148,7 @@ p {
 	text-align: left;
 	text-decoration: none;
 	cursor: pointer;
-	transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+	transition: background-color 160ms ease, border-color 160ms ease;
 }
 
 .action {
@@ -187,9 +187,11 @@ button.action::after { content: "↓" / ""; }
 #resolve-download:not(.secondary):hover::after { transform: translateY(2px); }
 #back:hover::after { transform: translateX(-2px); }
 
-.action:active,
-.downloads button:active,
-.link-actions :is(button, a):active { transform: scale(0.98); }
+@media (prefers-reduced-motion: no-preference) {
+	:is(.action, .downloads button, .downloads summary, .link-actions button, .link-actions a):active {
+		scale: 0.96;
+	}
+}
 
 :is(button, a, summary):focus-visible {
 	outline: 2px solid var(--accent);
@@ -264,8 +266,7 @@ button.action::after { content: "↓" / ""; }
 .link-actions {
 	display: flex;
 	align-items: center;
-	flex-wrap: wrap;
-	column-gap: 8px;
+	gap: 8px;
 }
 
 .link-actions a {
@@ -279,18 +280,34 @@ button.action::after { content: "↓" / ""; }
 	padding: 0;
 }
 
-.link-actions span {
-	flex-basis: 100%;
-	color: var(--muted);
-	font-size: 12px;
+.copy-link [data-icon] {
+	display: none;
+	transform-origin: center;
 }
 
-.link-actions span:not(:empty) { margin-top: 8px; }
+.copy-link:not([data-state]) [data-icon="copy"],
+.copy-link[data-state="copied"] [data-icon="copied"],
+.copy-link[data-state="error"] [data-icon="error"] {
+	display: inline;
+	animation: copy-icon-in 200ms ease-out;
+}
 
-.link-address {
-	color: var(--accent);
-	font-size: 12px;
-	overflow-wrap: anywhere;
+.copy-link[data-state="copied"] { color: #99ebcb; }
+.copy-link[data-state="error"] { color: #ffb2bc; }
+
+@keyframes copy-icon-in {
+	from { opacity: 0; transform: scale(0.65); }
+	65% { opacity: 1; transform: scale(1.12); }
+	to { transform: scale(1); }
+}
+
+.copy-feedback {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

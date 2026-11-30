@@ -23,8 +23,39 @@ const picker = document.querySelector<HTMLDivElement>("#downloads")!;
 const collection = document.querySelector<HTMLAnchorElement>("#collection")!;
 const back = document.querySelector<HTMLButtonElement>("#back")!;
 const links = document.querySelector<HTMLUListElement>("#links")!;
-const copyIcon = document.querySelector<HTMLTemplateElement>("#copy-icon")!;
+const copyIcons = document.querySelector<HTMLTemplateElement>("#copy-icons")!;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+function animatePress(control: HTMLElement) {
+	if (reducedMotion.matches) return;
+	for (const animation of control.getAnimations()) {
+		if (animation.id === "press") animation.cancel();
+	}
+	return control.animate(
+		[{ scale: "0.96" }, { scale: "1.025", offset: 0.5 }, { scale: "0.99", offset: 0.78 }, { scale: "1" }],
+		{ id: "press", duration: 200, easing: "ease-out" },
+	);
+}
+
+let pressing = false;
+function onPress(control: HTMLButtonElement, action: () => void | Promise<void>) {
+	control.onclick = async () => {
+		if (pressing) return;
+		pressing = true;
+		try {
+			await animatePress(control)?.finished;
+			await action();
+		} finally {
+			pressing = false;
+		}
+	};
+}
+
+view.addEventListener("click", (event) => {
+	if (!(event.target instanceof Element)) return;
+	const control = event.target.closest<HTMLElement>("a.action, .link-actions a, .copy-link, summary");
+	if (control) animatePress(control);
+});
 
 function showStatus(tone: string, heading: string, detail: string) {
 	status.dataset.tone = tone;
@@ -71,7 +102,7 @@ function renderListing(tabId: number, cache: DownloadCache) {
 				option.type = "button";
 				option.textContent = item.label;
 				option.setAttribute("aria-label", labels.join(" › "));
-				option.addEventListener("click", () => showDownload(tabId, cache, index, item, option));
+				onPress(option, () => showDownload(tabId, cache, index, item, option));
 				options.push(option);
 				parent.append(option);
 			} else {
@@ -125,52 +156,46 @@ function renderLinks({ urls, warning }: DownloadLinks, selection: string) {
 		const link = document.createElement("a");
 
 		label.textContent = warning ? "Manual download link" : index === 0 ? "Main download link" : "Alternate download link";
+		link.textContent = "Download";
 		link.href = url;
 		link.target = "_blank";
 		link.rel = "noopener noreferrer";
+		link.download = "";
 
 		actions.className = "link-actions";
 		item.append(label, actions);
-		if (warning) {
-			link.textContent = "Download";
-			link.download = "";
-			actions.append(link);
-		} else {
-			const show = document.createElement("button");
-			link.className = "link-address";
-			link.id = `download-link-${index}`;
-			link.textContent = url;
-			link.hidden = true;
-			show.type = "button";
-			show.textContent = "Show";
-			show.setAttribute("aria-controls", link.id);
-			show.setAttribute("aria-expanded", "false");
-			show.addEventListener("click", () => {
-				link.hidden = !link.hidden;
-				show.textContent = link.hidden ? "Show" : "Hide";
-				show.setAttribute("aria-expanded", String(!link.hidden));
-			});
-			actions.append(show);
-			item.append(link);
-		}
 
 		copy.type = "button";
 		copy.className = "copy-link";
 		copy.title = "Copy link";
 		copy.setAttribute("aria-label", `Copy ${label.textContent.toLowerCase()}`);
-		copy.append(copyIcon.content.cloneNode(true));
+		copy.append(copyIcons.content.cloneNode(true));
+		feedback.className = "copy-feedback";
 		feedback.setAttribute("role", "status");
+		let copying = false;
+		let resetFeedback: number | undefined;
 		copy.addEventListener("click", async () => {
+			if (copying) return;
+			copying = true;
+			window.clearTimeout(resetFeedback);
+			delete copy.dataset.state;
 			feedback.textContent = "";
 			try {
 				await navigator.clipboard.writeText(url);
-				feedback.textContent = "Copy done";
+				copy.dataset.state = "copied";
+				feedback.textContent = "Link copied";
 			} catch {
+				copy.dataset.state = "error";
 				feedback.textContent = "Copy failed";
 			}
+			copying = false;
+			resetFeedback = window.setTimeout(() => {
+				delete copy.dataset.state;
+				feedback.textContent = "";
+			}, 1600);
 		});
 
-		actions.append(copy, feedback);
+		actions.append(link, copy, feedback);
 		links.append(item);
 	}
 	links.hidden = !urls.length;
@@ -183,7 +208,7 @@ function showError(error: unknown) {
 }
 
 function showBack(tabId: number, cache: DownloadCache, option: HTMLButtonElement) {
-	back.onclick = async () => {
+	onPress(back, async () => {
 		if (cache.expiresAt <= Date.now()) {
 			await loadListing(tabId, cache.movieUrl);
 			return;
@@ -194,7 +219,7 @@ function showBack(tabId: number, cache: DownloadCache, option: HTMLButtonElement
 		back.disabled = false;
 		button.disabled = false;
 		showPicker(option);
-	};
+	});
 	back.hidden = false;
 	showResolveAgain();
 	(links.querySelector<HTMLElement>(".link-actions a, button") ?? back).focus();
@@ -268,7 +293,7 @@ if (fojikUrl) {
 const tabId = tab?.id;
 if (movieUrl && tabId !== undefined) {
 	const cached = await readDownloadCache(tabId, movieUrl.href).catch(console.error);
-	button.addEventListener("click", () => loadListing(tabId, movieUrl.href));
+	onPress(button, () => loadListing(tabId, movieUrl.href));
 	if (cached) {
 		renderListing(tabId, cached);
 	} else {
@@ -277,15 +302,12 @@ if (movieUrl && tabId !== undefined) {
 	}
 } else if (fojikUrl?.pathname === "/") {
 	showStatus("info", "Fojik homepage", "Pick a movie from the catalog, then open this popup again.");
+} else if (fojikUrl) {
+	showStatus("info", "Open a movie page", "You’re browsing Fojik. Open a movie from the catalog to find its download links.");
+	openFojik.textContent = "Go to Fojik homepage";
+	openFojik.href = fojikUrl.origin;
+	openFojik.hidden = false;
 } else {
-	if (fojikUrl) {
-		showStatus("info", "Open a movie page", "You’re browsing Fojik. Open a movie from the catalog to find its download links.");
-		openFojik.textContent = "Go to Fojik homepage";
-	} else if (tabUrl) {
-		showStatus("info", "This tab is outside Fojik", "Open a Fojik movie page to find its download links.");
-	} else {
-		showStatus("info", "Can’t identify this tab", "Open a Fojik movie page to find its download links.");
-	}
-	openFojik.href = fojikUrl?.origin ?? "https://fojik.com/";
+	status.hidden = true;
 	openFojik.hidden = false;
 }
