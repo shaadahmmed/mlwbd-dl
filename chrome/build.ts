@@ -1,6 +1,13 @@
 import { downloadOrigins } from "../download-origins";
 
 const outdir = "dist/chrome";
+const icons = {
+	16: "icons/icon-16.png",
+	32: "icons/icon-32.png",
+	48: "icons/icon-48.png",
+	64: "icons/icon-64.png",
+	128: "icons/icon-128.png",
+};
 const manifest = {
 	manifest_version: 3,
 	name: "Fojik downloads",
@@ -10,7 +17,11 @@ const manifest = {
 	content_security_policy: {
 		extension_pages: `script-src 'self'; object-src 'self'; connect-src ${downloadOrigins.join(" ")};`,
 	},
-	action: { default_popup: "popup.html" },
+	icons,
+	action: {
+		default_popup: "popup.html",
+		default_icon: { 16: icons[16], 32: icons[32] },
+	},
 	background: { service_worker: "background.js" },
 };
 
@@ -19,4 +30,5 @@ await Promise.all([
 	Bun.write(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`),
 	Bun.write(`${outdir}/popup.html`, Bun.file("chrome/popup.html")),
 	Bun.write(`${outdir}/popup.css`, Bun.file("chrome/popup.css")),
+	...Object.values(icons).map((path) => Bun.write(`${outdir}/${path}`, Bun.file(`assets/${path}`))),
 ]);

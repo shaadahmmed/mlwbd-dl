@@ -38,16 +38,7 @@ body {
 }
 
 .brand-icon {
-	display: grid;
 	flex: 0 0 32px;
-	height: 32px;
-	place-items: center;
-	border-radius: 10px;
-	background: linear-gradient(145deg, #dac8ff, #a282f0);
-	color: #211436;
-	font-size: 21px;
-	font-weight: 750;
-	box-shadow: 0 3px 14px #ad8bff38;
 }
 
 .site {
