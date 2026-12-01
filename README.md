@@ -61,3 +61,7 @@ The CLI and browser extensions display **R2 download is not available** when the
 Inspect the popup and open its DevTools Console to view download step logs.
 
 Run the fixture tests with `bun test`.
+
+## Browser extension releases
+
+Run `bun run package:extensions` to create the Chrome, Firefox, and Firefox source ZIPs in `dist/release/`. See the [release guide](docs/extension-release.md) for the first Mozilla submission and tag-based updates.

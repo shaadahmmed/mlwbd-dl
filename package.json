@@ -1,10 +1,12 @@
 {
   "name": "mlwbd-dl",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "bot": "bun --env-file=.env telegram/local.ts",
     "build:chrome": "bun run extention/build.ts",
-    "build:firefox": "bun run extention/build.ts firefox"
+    "build:firefox": "bun run extention/build.ts firefox",
+    "package:extensions": "bash extention/package.sh"
   },
   "devDependencies": {
     "@types/bun": "latest"
