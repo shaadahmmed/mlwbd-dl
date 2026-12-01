@@ -15,6 +15,15 @@ type DownloadResponse = Awaited<ReturnType<DownloadRequest>>;
 type DownloadLog = (message: string) => void;
 type DownloadContext = { request: DownloadRequest; log?: DownloadLog };
 
+export class DownloadResolutionError extends Error {
+	readonly diagnostic: string;
+
+	constructor(step: string, detail: string, options?: ErrorOptions) {
+		super(step + ": " + detail, options);
+		this.diagnostic = step + ": " + (options ? "request failed" : detail);
+	}
+}
+
 const verificationForm = "form:is(#verifying-soruce, #verifying-source)";
 const xhrHeaders = { "X-Requested-With": "XMLHttpRequest" };
 const r2Unavailable = "R2 download is not available";
@@ -61,11 +70,18 @@ export async function resolveDownload(
 	request: DownloadRequest,
 	log?: DownloadLog,
 ): Promise<string> {
-	const url = parseMovieUrl(movieUrl);
-	if (!url) throw new Error("Movie page: unsupported Fojik movie URL");
-
 	const context = { request, log };
-	const moviePage = await readPage(context, "Movie page", url.href, "GET");
+	return resolveDownloadFromPage(await readMoviePage(movieUrl, context), context);
+}
+
+async function readMoviePage(movieUrl: string, context: DownloadContext) {
+	const url = parseMovieUrl(movieUrl);
+	if (!url) throw new DownloadResolutionError("Movie page", "unsupported Fojik movie URL");
+	return readPage(context, "Movie page", url.href, "GET");
+}
+
+async function resolveDownloadFromPage(moviePage: DownloadResponse, context: DownloadContext) {
+	const { log } = context;
 	const intermediatePage = await submitForm(
 		context,
 		moviePage,
@@ -103,13 +119,16 @@ export async function resolveDownloadListing(
 	movieUrl: string,
 	request: DownloadRequest,
 	log?: DownloadLog,
+	onMoviePage?: (page: Readonly<DownloadResponse>) => void,
 ) {
+	const context = { request, log };
+	const moviePage = await readMoviePage(movieUrl, context);
+	onMoviePage?.(moviePage);
 	const listingUrl = readLink(
-		await resolveDownload(movieUrl, request, log),
+		await resolveDownloadFromPage(moviePage, context),
 		"Download endpoint",
 		log,
 	);
-	const context = { request, log };
 	const listing = await readPage(
 		context,
 		"Download listing",
@@ -118,7 +137,7 @@ export async function resolveDownloadListing(
 	);
 	const { entries, choices } = readDownloadListing(listing.body, listing.url);
 	log?.(`Download listing: found ${choices.length} available downloads`);
-	if (!choices.length) throw new Error("Download listing: no downloads were found");
+	if (!choices.length) throw new DownloadResolutionError("Download listing", "no downloads were found");
 
 	return { entries, choices, sourceUrl: listing.url };
 }
@@ -228,7 +247,7 @@ function readLink(body: string, step: string, log?: DownloadLog) {
 		url.username ||
 		url.password
 	) {
-		throw new Error(`${step}: expected a plain-text HTTP(S) link`);
+		throw new DownloadResolutionError(step, "expected a plain-text HTTP(S) link");
 	}
 	log?.(`${step}: validated HTTP(S) link on ${url.origin}`);
 	return url;
@@ -244,7 +263,7 @@ async function send(
 	const url = URL.parse(destination);
 
 	if (!url || !isDownloadUrl(url)) {
-		throw new Error(`${step}: unsupported request URL`);
+		throw new DownloadResolutionError(step, "unsupported request URL");
 	}
 
 	const requestUrl = logFullRequest
@@ -265,11 +284,11 @@ async function send(
 		response = await request(...args);
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
-		throw new Error(`${step}: ${message}`, { cause: error });
+		throw new DownloadResolutionError(step, message, { cause: error });
 	}
 	const responseUrl = URL.parse(response.url);
 	if (!responseUrl || !isDownloadUrl(responseUrl))
-		throw new Error(`${step}: unsupported response URL`);
+		throw new DownloadResolutionError(step, "unsupported response URL");
 	log?.(
 		`${step}: HTTP ${response.status} from ${responseUrl.origin}${responseUrl.pathname}`,
 	);
@@ -283,7 +302,7 @@ async function readPage(
 ) {
 	const response = await send(context, step, args);
 	if (response.status < 200 || response.status >= 300) {
-		throw new Error(`${step}: HTTP ${response.status}`);
+		throw new DownloadResolutionError(step, "HTTP " + response.status);
 	}
 	return response;
 }
@@ -301,14 +320,14 @@ function submitForm(
 	context.log?.(`${step}: looking for ${selector}`);
 	const $ = load(page.body);
 	const form = $(selector).first();
-	if (!form.length) throw new Error(`${step}: form was not found`);
+	if (!form.length) throw new DownloadResolutionError(step, "form was not found");
 
 	const url = URL.parse(form.attr("action")?.trim() || page.url, page.url);
-	if (!url) throw new Error(`${step}: invalid form action`);
+	if (!url) throw new DownloadResolutionError(step, "invalid form action");
 	url.hash = "";
 	const method = (form.attr("method") || "get").trim().toUpperCase();
 	if (method !== "GET" && method !== "POST") {
-		throw new Error(`${step}: unsupported form method`);
+		throw new DownloadResolutionError(step, "unsupported form method");
 	}
 	const data = new URLSearchParams();
 	for (const input of form.find(inputs)) {
@@ -363,7 +382,7 @@ function readJsonDownloadHandler(
 			}
 		}
 	}
-	throw new Error("GDS download page: download script was not recognized");
+	throw new DownloadResolutionError("GDS download page", "download script was not recognized");
 }
 
 function readDownloadHandler(
@@ -397,7 +416,7 @@ function readDownloadHandler(
 	log?.(
 		`Download page: inline scripts=${scripts.length}, matching click handlers=${matchedHandlers}, decoded request targets=${decodedTargets}, usable sessions=0`,
 	);
-	throw new Error("Download page: download script was not recognized");
+	throw new DownloadResolutionError("Download page", "download script was not recognized");
 }
 
 function readStandaloneSession(scripts: string[]) {

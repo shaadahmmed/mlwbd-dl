@@ -3,9 +3,15 @@ import { readAnchorUrl } from "../download-listing";
 import { isFojikUrl, parseMovieUrl } from "../download-origins";
 import type { DownloadRequest } from "../download-resolution";
 
-export type CatalogEntry = { label: string; url: string; poster?: string };
+export type CatalogEntry = { label: string; url: string; poster?: string; year?: string };
 type CatalogKind = "latest" | "categories" | "category" | "search";
 const home = "https://fojik.com/";
+
+export class CatalogError extends Error {
+	constructor(reason: string) {
+		super("Fojik catalog: " + reason);
+	}
+}
 
 function readPosterUrl(href: string | undefined, base: string) {
 	const url = readAnchorUrl(href, base);
@@ -38,10 +44,9 @@ export function readMovieDetails(html: string, url: string) {
 
 export async function readCatalog(request: DownloadRequest, kind: CatalogKind, url = home) {
 	const page = await request(url, "GET");
-	const source = new URL(page.url);
-	if (page.status < 200 || page.status >= 300 || !isFojikUrl(source)) {
-		throw new Error("Fojik catalog unavailable");
-	}
+	if (page.status < 200 || page.status >= 300) throw new CatalogError("HTTP " + page.status);
+	const source = URL.parse(page.url);
+	if (!source || !isFojikUrl(source)) throw new CatalogError("unexpected response origin");
 
 	const $ = load(page.body);
 	const entries: CatalogEntry[] = [];
@@ -66,12 +71,13 @@ export async function readCatalog(request: DownloadRequest, kind: CatalogKind, u
 		if (seen.has(href.href)) continue;
 		const title = node.text().replace(/\s+/g, " ").trim();
 		if (!title) continue;
-		const date = node.closest(".data").children("span").first().text();
-		const year = /\b(?:19|20)\d{2}\b/.exec(date)?.[0];
-		const label = year && !title.includes(year) ? `${title} (${year})` : title;
+		const date = kind === "search"
+			? node.closest(".details").find(".meta .year").first().text()
+			: node.closest(".data").children("span").first().text();
+		const year = /\b(?:18|19|20)\d{2}\b/.exec(date)?.[0];
 		const image = node.closest("article").find(".poster img, .thumbnail img").first();
 		const poster = readPosterUrl(image.attr("data-src") || image.attr("src"), source.href);
-		entries.push({ label, url: href.href, poster });
+		entries.push({ label: title, url: href.href, poster, year });
 		seen.add(href.href);
 	}
 

@@ -1,9 +1,8 @@
-import { createBunRequest } from "../bun-request";
 import type { DownloadEntry } from "../download-listing";
 import { parseMovieUrl } from "../download-origins";
-import { resolveDownloadListing, resolveListedDownload, type DownloadRequest } from "../download-resolution";
-import { parseUserId, type UserAccess } from "./access";
-import { readCatalog, readMovieDetails, searchUrl, type CatalogEntry } from "./catalog";
+import { DownloadResolutionError, resolveDownloadListing, resolveListedDownload, type DownloadRequest } from "../download-resolution";
+import { parseUserId, UserAccessError, type UserAccess } from "./access";
+import { CatalogError, readCatalog, readMovieDetails, searchUrl, type CatalogEntry } from "./catalog";
 
 type Sender = { id: number; first_name?: string; username?: string };
 type Chat = { id: number; type: string };
@@ -15,8 +14,9 @@ export type TelegramCall = (method: string, body?: Record<string, unknown>) => P
 type Context = { user: Sender; chat: number; edit: boolean };
 type Action = (context: Context) => Promise<void>;
 type Input = (context: Context, text: string) => Promise<void>;
+type ActionButton = { text: string; action: Action; working?: string };
 type Button =
-	| { text: string; action: Action }
+	| ActionButton
 	| { text: string; url: string }
 	| { text: string; copy_text: { text: string } };
 type Menu<Entry> = {
@@ -34,7 +34,7 @@ type Screen = {
 	banner?: string;
 	unavailableBanner?: string;
 	expires: number;
-	actions: Map<string, Action>;
+	actions: Map<string, ActionButton>;
 	input?: Input;
 };
 
@@ -48,15 +48,27 @@ function compact(text: string, length: number) {
 	return characters.length > length ? characters.slice(0, length - 1).join("") + "…" : text;
 }
 
+function catalogLabel(entry: CatalogEntry, length: number) {
+	const label = compact(entry.label, length);
+	if (!entry.year || new RegExp("\\b" + entry.year + "\\b").test(label)) return label;
+	return compact(entry.label, length - 7) + " (" + entry.year + ")";
+}
+
 export function createBot(
 	call: TelegramCall,
 	access: UserAccess,
-	createRequest: () => DownloadRequest = createBunRequest,
-	now = Date.now,
+	createRequest: () => DownloadRequest,
+	{ now = Date.now, report = (_message: string) => {} } = {},
 ) {
 	const screens = new Map<number, Screen>();
 	const processed = new Set<number>();
 	const pending = new Map<number, Sender>();
+
+	function reportFailure(error: unknown, fallback: string) {
+		if (error instanceof DownloadResolutionError) report(error.diagnostic);
+		else if (error instanceof CatalogError || error instanceof UserAccessError) report(error.message);
+		else report(fallback);
+	}
 
 	async function show(
 		context: Context,
@@ -64,16 +76,17 @@ export function createBot(
 		rows: Button[][],
 		{ banner, input, code }: { banner?: string; input?: Input; code?: string } = {},
 	) {
+		if (!access.allowed.has(context.user.id)) return;
 		const previous = screens.get(context.chat);
 		let unavailableBanner = banner === previous?.unavailableBanner ? banner : undefined;
 		if (unavailableBanner) banner = undefined;
-		const actions = new Map<string, Action>();
+		const actions = new Map<string, ActionButton>();
 		const body = {
 			chat_id: context.chat,
 			reply_markup: { inline_keyboard: rows.map(row => row.map(button => {
 				if (!("action" in button)) return button;
 				const id = crypto.randomUUID();
-				actions.set(id, button.action);
+				actions.set(id, button);
 				return { text: button.text, callback_data: id };
 			})) },
 		};
@@ -97,7 +110,7 @@ export function createBot(
 				}
 				messageId = previous.messageId;
 			} catch {
-				// Send the replacement before retiring the previous menu.
+				report("Telegram: could not edit the menu");
 			}
 		}
 		if (messageId === undefined && banner) {
@@ -105,6 +118,7 @@ export function createBot(
 				const photo = await call("sendPhoto", { ...body, photo: banner, caption }) as { message_id: number };
 				messageId = photo.message_id;
 			} catch {
+				report("Telegram: could not send the poster");
 				unavailableBanner = banner;
 				banner = undefined;
 			}
@@ -124,18 +138,35 @@ export function createBot(
 	}
 
 	async function showPage<Entry>(context: Context, menu: Menu<Entry>, position = 0) {
-		while (menu.items.length < position + pageSize && menu.loadNext) await menu.loadNext();
+		let loadFailed = false;
+		try {
+			while (menu.items.length < position + pageSize && menu.loadNext) await menu.loadNext();
+		} catch (error) {
+			reportFailure(error, "Fojik catalog: request failed");
+			loadFailed = true;
+		}
+		if (position > 0 && position >= menu.items.length && !loadFailed) {
+			return showPage(context, menu, position - pageSize);
+		}
 		const items = menu.items.slice(position, position + pageSize);
 		const revisit: Action = ctx => showPage(ctx, menu, position);
 		const rows = items.map((item, index) => menu.row(item, position + index, revisit));
 		const navigation: Button[] = [];
 		if (position > 0) navigation.push({ text: "‹ Previous", action: ctx => showPage(ctx, menu, position - pageSize) });
-		if (position + pageSize < menu.items.length || menu.loadNext) {
-			navigation.push({ text: "Next ›", action: ctx => showPage(ctx, menu, position + pageSize) });
+		if (loadFailed) {
+			navigation.push({ text: "Retry", action: revisit, working: "Loading more results…" });
+		} else if (position + pageSize < menu.items.length || menu.loadNext) {
+			navigation.push({
+				text: "Next ›",
+				action: ctx => showPage(ctx, menu, position + pageSize),
+				working: position + 2 * pageSize > menu.items.length && menu.loadNext ? "Loading more results…" : undefined,
+			});
 		}
 		if (navigation.length) rows.push(navigation);
 		rows.push(backRow(menu.back));
-		const text = items.length ? menu.title : `${menu.title}\n\n${menu.empty ?? "No matching entries found."}`;
+		const note = loadFailed ? "Could not load more results. Please try again."
+			: items.length ? "" : menu.empty ?? "No matching entries found.";
+		const text = note ? menu.title + "\n\n" + note : menu.title;
 		await show(context, text, rows, { banner: menu.banner });
 	}
 
@@ -146,7 +177,8 @@ export function createBot(
 			items: [],
 			back,
 			row: (entry, _, parent) => [{
-				text: compact(entry.label, 64),
+				text: catalogLabel(entry, 64),
+				working: kind === "categories" ? "Loading category…" : "Loading downloads…",
 				action: kind === "categories"
 					? ctx => browse(ctx, "category", entry.label, parent, entry.url)
 					: ctx => openMovie(ctx, entry.url, parent, entry),
@@ -164,24 +196,32 @@ export function createBot(
 			}
 			menu.loadNext = next && !visited.has(next) ? () => load(next) : undefined;
 		}
-		await load(url);
+		try {
+			await load(url);
+		} catch (error) {
+			reportFailure(error, "Fojik catalog: request failed");
+			await show(context, "Fojik could not load these results. Please try again.", [
+				[{ text: "Retry", action: ctx => browse(ctx, kind, title, back, url), working: "Loading results…" }],
+				backRow(back),
+			]);
+			return;
+		}
 		await showPage(context, menu);
 	}
 
 	async function openMovie(context: Context, url: string, back: Action, catalogEntry?: CatalogEntry) {
 		const request = createRequest();
-		let moviePage: Awaited<ReturnType<DownloadRequest>> | undefined;
-		const downloads = await resolveDownloadListing(url, async (...args) => {
-			const page = await request(...args);
-			moviePage ??= page;
-			return page;
-		}).catch(() => undefined);
-		const details = moviePage && readMovieDetails(moviePage.body, moviePage.url);
-		const title = compact(catalogEntry?.label ?? details?.title ?? "Available downloads", 280);
+		let details: ReturnType<typeof readMovieDetails>;
+		const downloads = await resolveDownloadListing(url, request, undefined, moviePage => {
+			details = readMovieDetails(moviePage.body, moviePage.url);
+		}).catch(error => {
+			reportFailure(error, "Download listing: could not load downloads");
+		});
+		const title = catalogEntry ? catalogLabel(catalogEntry, 280) : compact(details?.title ?? "Available downloads", 280);
 		const banner = details?.banner ?? catalogEntry?.poster;
 		if (!downloads) {
 			await show(context, `${title}\n\nCould not load the downloads. Please try again.`, [
-				[{ text: "Retry", action: ctx => openMovie(ctx, url, back, catalogEntry) }],
+				[{ text: "Retry", action: ctx => openMovie(ctx, url, back, catalogEntry), working: "Loading downloads…" }],
 				backRow(back),
 			], { banner });
 			return;
@@ -195,6 +235,7 @@ export function createBot(
 				banner,
 				row: (entry, _, revisit) => [{
 					text: compact(entry.label, 64),
+					working: entry.kind === "download" ? "Finding download links…" : undefined,
 					action: async ctx => {
 						if (entry.kind !== "download") {
 							await showPage(ctx, listing(entry.entries, compact(`${heading} › ${entry.label}`, 600), revisit));
@@ -226,8 +267,8 @@ export function createBot(
 		const name = context.user.first_name;
 		const rows: Button[][] = [
 			[
-				{ text: "Latest Movies", action: ctx => browse(ctx, "latest", "Latest Movies", start) },
-				{ text: "Categories", action: ctx => browse(ctx, "categories", "Categories", start) },
+				{ text: "Latest Movies", action: ctx => browse(ctx, "latest", "Latest Movies", start), working: "Loading latest movies…" },
+				{ text: "Categories", action: ctx => browse(ctx, "categories", "Categories", start), working: "Loading categories…" },
 			],
 			[{ text: "Search by title", action: ctx => show(ctx, "Send the name of a movie or series to search Fojik.", [backRow(start)]) }],
 		];
@@ -247,6 +288,7 @@ export function createBot(
 		}
 		await show(context, "Manage bot access", [
 			[{ text: "Add user", action: addUser }, { text: "Validate user", action: validateUsers }],
+			[{ text: "Approved users", action: approvedUsers }],
 			backRow(start),
 		]);
 	}
@@ -254,7 +296,7 @@ export function createBot(
 	function validateUsers(context: Context) {
 		return showPage(context, {
 			title: "Pending access requests",
-			items: [...pending.values()],
+			items: [...pending.values()].filter(sender => !access.allowed.has(sender.id)),
 			back: manageUsers,
 			empty: "No pending requests. Ask the person to send /start to this bot.",
 			row: (sender, _, revisit) => [{
@@ -262,6 +304,37 @@ export function createBot(
 				action: ctx => confirmUser(ctx, sender.id, revisit),
 			}],
 		});
+	}
+
+	function approvedUsers(context: Context) {
+		return showPage(context, {
+			title: "Approved users",
+			items: [...access.allowed],
+			back: manageUsers,
+			row: (id) => [{
+				text: "User " + id + (access.admins.has(id) ? " · Admin" : ""),
+				action: ctx => confirmRevoke(ctx, id),
+			}],
+		});
+	}
+
+	async function confirmRevoke(context: Context, id: number) {
+		if (!access.admins.has(context.user.id)) return;
+		if (access.admins.has(id)) {
+			await show(context, "Manage administrator access in the bot configuration.", [backRow(approvedUsers)]);
+			return;
+		}
+		await show(context, "Revoke bot access for user " + id + "?", [
+			[{ text: "Revoke access", action: async ctx => {
+				if (!access.admins.has(ctx.user.id)) return;
+				await access.revoke(id);
+				for (const [chat, screen] of screens) {
+					if (screen.user === id) screens.delete(chat);
+				}
+				await show(ctx, "Access revoked for user " + id + ".", [backRow(approvedUsers)]);
+			} }],
+			backRow(approvedUsers),
+		]);
 	}
 
 	async function confirmUser(context: Context, id: number, back: Action) {
@@ -285,7 +358,8 @@ export function createBot(
 	async function run(context: Context, action: Action) {
 		try {
 			await action(context);
-		} catch {
+		} catch (error) {
+			reportFailure(error, "Telegram bot: could not complete the action");
 			await call("sendMessage", { chat_id: context.chat, text: "Could not complete that request. Please try again." });
 		}
 	}
@@ -301,7 +375,13 @@ export function createBot(
 		const text = update.message?.text?.trim();
 
 		if (!access.allowed.has(user.id)) {
-			if (!callback && text === "/start") {
+			if (callback) {
+				await call("answerCallbackQuery", {
+					callback_query_id: callback.id,
+					text: "This menu is no longer available.",
+					show_alert: true,
+				}).catch(() => report("Telegram: could not acknowledge the button tap"));
+			} else if (text === "/start") {
 				pending.set(user.id, user);
 				if (pending.size > 100) pending.delete(pending.keys().next().value!);
 				await call("sendMessage", {
@@ -317,12 +397,13 @@ export function createBot(
 		const screen = screens.get(chat);
 		const active = screen?.user === user.id ? screen : undefined;
 		if (callback) {
-			const action = callback.message?.message_id === active?.messageId ? active?.actions.get(callback.data ?? "") : undefined;
-			await call("answerCallbackQuery", {
+			const button = callback.message?.message_id === active?.messageId ? active?.actions.get(callback.data ?? "") : undefined;
+			const acknowledgement = call("answerCallbackQuery", {
 				callback_query_id: callback.id,
-				...(action ? {} : { text: "This menu expired or changed. Use the latest menu or send /start.", show_alert: true }),
-			});
-			if (action) await run({ user, chat, edit: true }, action);
+				...(button ? { text: button.working } : { text: "This menu expired or changed. Use the latest menu or send /start.", show_alert: true }),
+			}).catch(() => report("Telegram: could not acknowledge the button tap"));
+			if (button) await Promise.all([acknowledgement, run({ user, chat, edit: true }, button.action)]);
+			else await acknowledgement;
 		} else if (text) {
 			const input = active?.input;
 			const context = { user, chat, edit: text !== "/start" && !!input };

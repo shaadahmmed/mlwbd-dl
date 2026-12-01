@@ -2,25 +2,29 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadUserAccess, type UserAccess } from "./access";
+import type { UserAccess } from "./access";
+import { loadUserAccess } from "./access-file";
 import { createBot, type TelegramCall, type Update } from "./bot";
-import { createTelegramCall } from "./local";
+import { createTelegramCall } from "./api";
 import type { DownloadRequest } from "../download-resolution";
 
 type Button = { text: string; callback_data?: string; url?: string; copy_text?: { text: string } };
 type Reply = { method: string; messageId: number; text: string; banner?: string; buttons: Button[] };
 const unexpectedRequest: DownloadRequest = async () => { throw new Error("Unexpected Fojik request"); };
 
-function chat(request = unexpectedRequest, { now = Date.now, photoFails = false, access }: {
+function chat(request = unexpectedRequest, { now = Date.now, photoFails = false, callbackFails = false, access }: {
 	now?: () => number;
 	photoFails?: boolean;
+	callbackFails?: boolean;
 	access?: UserAccess;
 } = {}) {
 	const sent: { method: string; body: Record<string, unknown> }[] = [];
+	const diagnostics: string[] = [];
 	const replies = new Map<number, Reply>();
 	let messageId = 0;
 	const api: TelegramCall = async (method, body = {}) => {
 		sent.push({ method, body });
+		if (callbackFails && method === "answerCallbackQuery") throw new Error("Query timed out");
 		if (photoFails && (method === "sendPhoto" || method === "editMessageMedia")) throw new Error("Invalid photo");
 		if (!["sendMessage", "sendPhoto", "editMessageText", "editMessageMedia", "editMessageCaption"].includes(method)) return;
 		const id = body.message_id as number ?? ++messageId;
@@ -37,7 +41,8 @@ function chat(request = unexpectedRequest, { now = Date.now, photoFails = false,
 	const allowed = new Set([1, 2]);
 	const handle = createBot(api, access ?? {
 		allowed, admins: new Set([1]), approve: async id => { allowed.add(id); },
-	}, () => request, now);
+		revoke: async id => { allowed.delete(id); },
+	}, () => request, { now, report: message => diagnostics.push(message) });
 	let updateId = 0;
 	const send = (text: string, id = 1, type = "private") =>
 		handle({ update_id: ++updateId, message: { text, from: { id, first_name: "Ada" }, chat: { id, type } } });
@@ -49,7 +54,7 @@ function chat(request = unexpectedRequest, { now = Date.now, photoFails = false,
 			message: { chat: { id, type: "private" }, message_id: reply.messageId }, data: button.callback_data } });
 	};
 	const buttons = (id = 1) => last(id).buttons.map(button => button.text);
-	return { handle, send, tap, last, buttons, sent };
+	return { handle, send, tap, last, buttons, sent, diagnostics };
 }
 
 test("private access requests and welcome menus have the appropriate actions", async () => {
@@ -113,6 +118,83 @@ test("Title search crosses a Fojik page boundary and Previous reuses fetched res
 	expect(requests).toHaveLength(2);
 });
 
+test("Title search keeps the release year visible on a long label", async () => {
+	const bot = chat(async url => ({
+		url, status: 200,
+		body: `<div class="content"><div class="search-page"><div class="result-item"><div class="details">
+			<div class="title"><a href="/movie/example/">A long title ${"with many words ".repeat(6)}</a></div>
+			<div class="meta"><span class="year">1998</span></div>
+		</div></div></div></div>`,
+	}));
+	await bot.send("A long title");
+	expect(bot.buttons()[0]).toMatch(/… \(1998\)$/);
+});
+
+test("Title search shows cached results when the next Fojik page fails and can retry", async () => {
+	let attempts = 0;
+	const bot = chat(async url => {
+		const second = new URL(url).pathname === "/page/2/";
+		if (second && ++attempts === 1) return { url, status: 503, body: "" };
+		const results = Array.from({ length: second ? 1 : 10 }, (_, index) => {
+			const n = second ? 11 : index + 1;
+			return `<div class="result-item"><div class="details"><div class="title">
+				<a href="/movie/item-${n}/">Title ${n}</a></div></div></div>`;
+		}).join("");
+		const pager = second ? "" : '<div class="pagination"><a href="/page/2/?s=Title">Next</a></div>';
+		return { url, status: 200, body: `<div class="content"><div class="search-page">${results}</div>${pager}</div>` };
+	});
+	await bot.send("Title");
+	await bot.tap("Next ›");
+	expect(bot.buttons().slice(0, 2)).toEqual(["Title 9", "Title 10"]);
+	expect(bot.last().text).toContain("Could not load more results");
+	await bot.tap("Retry");
+	expect(bot.buttons().slice(0, 3)).toEqual(["Title 9", "Title 10", "Title 11"]);
+	expect(bot.buttons()).not.toContain("Next ›");
+});
+
+test("catalog screens keep Fojik order and exclude unrelated cards, widgets and thumbnails", async () => {
+	const range = (start: number, size: number) => Array.from({ length: size }, (_, index) => start + index);
+	const cards = (prefix: string, indexes: number[]) => indexes.map(n =>
+		`<article><div class="data"><h3><a href="/movie/${prefix}-${n}/">${prefix} ${n}</a></h3></div></article>`).join("");
+	const groups = range(1, 25).map(n => `<li><a href="/genre/group-${n}/">Category ${n}</a></li>`).join("");
+	const search = range(1, 21).map(n =>
+		`<div class="result-item"><article><a href="/movie/thumb-${n}/"><img alt="Thumbnail"></a>
+			<div class="details"><div class="title"><a href="/movie/search-${n}/">Search ${n}</a></div></div></article></div>`).join("");
+	const home = `<div class="items">${cards("Latest", [0])}</div><div id="movload"></div>
+		<div class="items">${cards("Latest", range(1, 45))}</div>
+		<aside><h2 class="widget-title">Other</h2><ul class="widget_categories"><li><a href="/genre/sidebar/">Category 0</a></li></ul></aside>
+		<aside><h2 class="widget-title">Categories</h2><ul class="widget_categories">${groups}</ul></aside>`;
+	const category = (second: boolean) => `<div class="content"><div class="items">
+		${cards("Collection", second ? range(31, 3) : range(1, 30))}</div>
+		${second ? "" : '<div class="pagination"><a href="/genre/group-1/page/2/">Next</a></div>'}</div>`;
+	const bot = chat(async url => {
+		const target = new URL(url);
+		const body = target.searchParams.has("s") ? `<div class="search-page">${search}</div>`
+			: target.pathname === "/" ? home : category(target.pathname.includes("/page/2/"));
+		return { url, status: 200, body };
+	});
+	async function collect() {
+		const found: string[] = [];
+		for (;;) {
+			found.push(...bot.buttons().filter(button => !/^(‹|Next ›$)/.test(button)));
+			if (!bot.buttons().includes("Next ›")) return found;
+			await bot.tap("Next ›");
+		}
+	}
+	await bot.send("/start");
+	await bot.tap("Latest Movies");
+	expect(await collect()).toEqual(range(1, 45).map(n => "Latest " + n));
+	await bot.tap("‹ Back");
+	await bot.tap("Categories");
+	expect(await collect()).toEqual(range(1, 25).map(n => "Category " + n));
+	await bot.tap("‹ Back");
+	await bot.tap("Categories");
+	await bot.tap("Category 1");
+	expect(await collect()).toEqual(range(1, 33).map(n => "Collection " + n));
+	await bot.send("Film");
+	expect(await collect()).toEqual(range(1, 21).map(n => "Search " + n));
+});
+
 test("expired, replaced and cross-user menu buttons cannot fetch Fojik", async () => {
 	let time = 0;
 	let requests = 0;
@@ -133,7 +215,7 @@ test("expired, replaced and cross-user menu buttons cannot fetch Fojik", async (
 	expect(requests).toBe(0);
 });
 
-async function movieRequest(downloadUrl = "https://files.example/season-2") {
+async function movieRequest(downloadUrl = "https://files.example/season-2", series = true) {
 	const handler = await Bun.file(new URL("../fixtures/download-handler.js", import.meta.url)).text();
 	const card = '<article><div class="data"><h3><a href="/movie/example/">A Series</a></h3><span>2026</span></div></article>';
 	const responses = new Map([
@@ -141,16 +223,16 @@ async function movieRequest(downloadUrl = "https://files.example/season-2") {
 			<aside><h2 class="widget-title">Categories</h2><ul class="widget_categories"><li><a href="/genre/drama/">Drama</a></li></ul></aside>`],
 		["/genre/drama/", `<div class="content"><div class="items">${card}</div></div>`],
 		["/movie/example/", `<meta property="og:image" content="/wp-content/banner.jpg">
-			<div class="sheader"><h1>A Series</h1></div>
+			<div class="sheader"><h1>${series ? "A Series" : "Pilot Film"}</h1></div>
 			<div id="download"><table><tbody><tr><td><form action="/first"></form></td></tr></tbody></table></div>`],
 		["/first", '<form action="/second"></form>'],
 		["/second", '<form id="verifying-source" action="/third"></form>'],
 		["/third", `<script>${handler}</script>`],
 		["/new/l/api/m", "https://fojik.com/qualities"],
-		["/qualities", `<div class="entry-content">
+		["/qualities", series ? `<div class="entry-content">
 			<blockquote>Season 1</blockquote><p><strong>720p</strong> <a href="/one">Mirror</a></p>
 			<blockquote>Season 2</blockquote><p><strong>720p</strong> <a href="/two">Mirror</a></p>
-		</div>`],
+		</div>` : '<div class="entry-content"><p><strong>1080p</strong> <a href="/two">Mirror</a></p></div>'],
 		["/two", `<a class="btn" href="${downloadUrl}">R2 Download</a>`],
 	]);
 	const request: DownloadRequest = async url => {
@@ -159,6 +241,21 @@ async function movieRequest(downloadUrl = "https://files.example/season-2") {
 	};
 	return request;
 }
+
+test("Title search finds a movie and opens the link for its selected quality", async () => {
+	const request = await movieRequest("https://files.example/movie", false);
+	const bot = chat(async (...args) => {
+		if (new URL(args[0]).searchParams.get("s") === "Pilot Film") {
+			return { url: args[0], status: 200, body: `<div class="search-page"><div class="result-item">
+				<div class="details"><div class="title"><a href="/movie/example/">Pilot Film</a></div></div></div></div>` };
+		}
+		return request(...args);
+	});
+	await bot.send("Pilot Film");
+	await bot.tap("Pilot Film");
+	await bot.tap("1080p");
+	expect(bot.last().buttons).toContainEqual({ text: "Download 1", url: "https://files.example/movie" });
+});
 
 test("a movie selection uploads its poster as a photo when Telegram cannot load image URLs", async () => {
 	const fixture = await movieRequest();
@@ -185,7 +282,7 @@ test("a movie selection uploads its poster as a photo when Telegram cannot load 
 		return Response.json({ ok: true, result: { message_id: 1 } });
 	});
 	const allowed = new Set([1]);
-	const handle = createBot(call, { allowed, admins: new Set(), approve: async () => {} }, () => async (...args) => {
+	const handle = createBot(call, { allowed, admins: new Set(), approve: async () => {}, revoke: async () => {} }, () => async (...args) => {
 		const page = await fixture(...args);
 		if (new URL(page.url).pathname === "/movie/example/") {
 			page.body += '<div class="sheader"><div class="poster"><img src="/wp-content/poster-185x278.jpg?tag=keep-120x80.jpg"></div></div>';
@@ -275,9 +372,32 @@ test("a movie still shows its banner and offers Retry when the download listing 
 	await bot.send("https://fojik.com/movie/example/");
 	expect(bot.last().banner).toBe("https://fojik.com/wp-content/banner.jpg");
 	expect(bot.last().text).toContain("Could not load the downloads");
+	expect(bot.diagnostics).toContain("Download listing: HTTP 503");
 	await bot.tap("Retry");
 	expect(bot.last().method).toBe("editMessageCaption");
 	expect(bot.buttons()).toContain("Season 1");
+});
+
+test("resolver diagnostics keep the failed step and omit transport error details", async () => {
+	const bot = chat(async () => { throw new Error("request with private query parameters"); });
+	await bot.send("https://fojik.com/movie/example/");
+	expect(bot.diagnostics).toEqual(["Movie page: request failed"]);
+	expect(bot.last().text).toContain("Could not load the downloads");
+});
+
+test("a slow selection gets a loading acknowledgement and works if the acknowledgement fails", async () => {
+	const bot = chat(await movieRequest(), { callbackFails: true });
+	await bot.send("/start");
+	await bot.tap("Latest Movies");
+	await bot.tap("A Series (2026)");
+	expect(bot.sent.findLast(call => call.method === "answerCallbackQuery")?.body.text)
+		.toBe("Loading downloads…");
+	expect(bot.buttons()).toContain("Season 2");
+	await bot.tap("Season 2");
+	await bot.tap("720p");
+	expect(bot.sent.findLast(call => call.method === "answerCallbackQuery")?.body.text)
+		.toBe("Finding download links…");
+	expect(bot.buttons()).toContain("Download 1");
 });
 
 test("the Copy link button shows the full URL when it exceeds Telegram's clipboard button limit", async () => {
@@ -325,6 +445,41 @@ test("an administrator can add an ID or validate a pending visitor and both gran
 
 		const restarted = await loadUserAccess(path, [1, 2], admins);
 		expect([...restarted.allowed]).toEqual([1, 2, 4, 3]);
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test("an administrator can revoke a configured user and a saved grant, including after restart", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "fojik-telegram-"));
+	try {
+		const path = join(directory, "users.json");
+		const admins = new Set([1]);
+		await Bun.write(path, "[3]");
+		const access = await loadUserAccess(path, [1, 2], admins);
+		const bot = chat(unexpectedRequest, { access });
+		await bot.send("/start", 2);
+		const oldMenu = bot.last(2);
+		await bot.send("/start");
+		await bot.tap("Manage users");
+		await bot.tap("Approved users");
+		await bot.tap("User 1 · Admin");
+		expect(bot.buttons()).not.toContain("Revoke access");
+		await bot.tap("‹ Back");
+		for (const id of [2, 3]) {
+			await bot.tap("User " + id);
+			expect(access.allowed.has(id)).toBe(true);
+			await bot.tap("Revoke access");
+			expect(access.allowed.has(id)).toBe(false);
+			await bot.tap("‹ Back");
+			expect(bot.buttons()).not.toContain("User " + id);
+		}
+		await bot.tap("Latest Movies", 2, oldMenu);
+		expect(bot.sent.at(-1)?.body.text).toContain("no longer available");
+		const restarted = await loadUserAccess(path, [1, 2], admins);
+		expect([...restarted.allowed]).toEqual([1]);
+		await Promise.all([restarted.approve(2), restarted.approve(4)]);
+		expect([...(await loadUserAccess(path, [1, 2], admins)).allowed]).toEqual([1, 2, 4]);
 	} finally {
 		await rm(directory, { recursive: true, force: true });
 	}

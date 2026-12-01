@@ -23,6 +23,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .env.local
 .telegram-users-*.json
 .telegram-users-*.json.*.tmp
+.telegram-inbox-*.sqlite*
 
 # caches
 .eslintcache
