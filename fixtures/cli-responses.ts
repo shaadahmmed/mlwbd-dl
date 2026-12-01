@@ -16,7 +16,10 @@ const responses = new Map([
 ]);
 
 globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0]) => {
-	const body = responses.get(new URL(String(input)).pathname);
+	const path = new URL(String(input)).pathname;
+	const body = path === "/qualities" && Bun.env.CLI_FIXTURE_NO_QUALITIES === "1"
+		? "<h2>Links coming soon</h2>"
+		: responses.get(path);
 	if (body === undefined) throw new Error("Unexpected fixture request");
 	return new Response(body);
 }, { preconnect: fetch.preconnect });

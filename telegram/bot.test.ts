@@ -371,7 +371,8 @@ test("a movie still shows its banner and offers Retry when the download listing 
 	});
 	await bot.send("https://fojik.com/movie/example/");
 	expect(bot.last().banner).toBe("https://fojik.com/wp-content/banner.jpg");
-	expect(bot.last().text).toContain("Could not load the downloads");
+	expect(bot.last().text).toContain("Could not find download qualities automatically");
+	expect(bot.last().buttons).toContainEqual({ text: "Open quality page", url: "https://fojik.com/qualities" });
 	expect(bot.diagnostics).toContain("Download listing: HTTP 503");
 	await bot.tap("Retry");
 	expect(bot.last().method).toBe("editMessageCaption");

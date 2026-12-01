@@ -21,3 +21,21 @@ test("numbers grouped downloads, retries invalid choices, and writes plain URLs 
 	expect(cli.exitCode).toBe(0);
 	expect(cli.stdout.toString()).toBe("https://files.example/movie\nhttps://files.example/mirror\n");
 });
+
+test("prints the quality page and a warning without asking for a choice when the listing has no qualities", () => {
+	const cli = Bun.spawnSync(
+		[process.execPath, "run", "--preload", "./fixtures/cli-responses.ts", "script.ts", "https://fojik.com/movie/example/"],
+		{
+			cwd: import.meta.dir,
+			env: { ...process.env, CLI_FIXTURE_NO_QUALITIES: "1" },
+			stdin: "ignore",
+			timeout: 5_000,
+		},
+	);
+
+	expect(cli.exitCode).toBe(0);
+	expect(cli.stdout.toString()).toBe("https://fojik.com/qualities\n");
+	expect(cli.stderr.toString()).toBe(
+		"Finding available downloads…\nCould not find download qualities automatically. Open the quality page to choose manually.\n",
+	);
+});

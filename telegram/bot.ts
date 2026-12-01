@@ -219,11 +219,17 @@ export function createBot(
 		});
 		const title = catalogEntry ? catalogLabel(catalogEntry, 280) : compact(details?.title ?? "Available downloads", 280);
 		const banner = details?.banner ?? catalogEntry?.poster;
-		if (!downloads) {
-			await show(context, `${title}\n\nCould not load the downloads. Please try again.`, [
+		if (!downloads || "qualityPageUrl" in downloads) {
+			const rows: Button[][] = [
 				[{ text: "Retry", action: ctx => openMovie(ctx, url, back, catalogEntry), working: "Loading downloads…" }],
 				backRow(back),
-			], { banner });
+			];
+			if (downloads) {
+				report(downloads.diagnostic);
+				rows.unshift([{ text: "Open quality page", url: downloads.qualityPageUrl }]);
+			}
+			const message = downloads?.warning ?? "Could not load the downloads. Please try again.";
+			await show(context, `${title}\n\n${message}`, rows, { banner });
 			return;
 		}
 

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { ListedDownload } from "./download-listing";
-import { resolveDownload, resolveDownloadLinks, type DownloadRequest } from "./download-resolution";
+import { resolveDownload, resolveDownloadLinks, resolveDownloadListing, type DownloadRequest } from "./download-resolution";
 
 const movieUrl = "https://fojik.com/movies/a-film/";
 const moviePage = `
@@ -249,8 +249,137 @@ test.each([
 		expect(requests).toHaveLength(6);
 		return listed.at(-1)!.download;
 	});
-	expect(result.urls).toEqual([url]);
+	expect(result).toMatchObject({ urls: [url] });
 	expect(requests.slice(6)).toEqual([[url, "POST", "clouddownload=", { Referer: url }]]);
+});
+
+test("pairs separate quality labels and provider rows in the Avengers layout", async () => {
+	const { request, requests } = fixture([
+		...flow(), {
+			...qualityList,
+			body: `<main><div class="entry-content">
+				<blockquote><strong>Dual Audio</strong></blockquote>
+				<p><strong>430MB 480p�</strong></p><hr>
+				<p><strong><a href="/low">GDrive</a> | <a>UTB</a> | <a href="/low-gds">GDS</a></strong></p>
+				<p><strong>1.5GB 720p</strong></p><hr>
+				<p><strong><a href="/selected">GDrive</a> | <a href="/mirror">MEGA</a></strong></p>
+				<p><strong><a href="/subtitles">ENG Sub</a></strong></p>
+				<p><strong style="display: none">1080p : <a href="/decoy">GDS</a></strong></p>
+				</div></main>`,
+		},
+		{ status: 200, url: "https://fojik.site/selected", body: '<a class="btn" href="/file">R2 Download</a>' },
+	]);
+
+	const result = await resolveDownloadLinks(movieUrl, request, async ([version], sourceUrl) => {
+		expect(sourceUrl).toBe(qualityList.url);
+		if (version?.kind !== "version") throw new Error("Expected a version");
+		expect(version.label).toBe("Dual Audio");
+		expect(version.entries.map(({ label }) => label)).toEqual(["430MB 480p", "1.5GB 720p"]);
+		expect(version.entries[0]).toMatchObject({ links: [
+			{ url: "https://fojik.site/low", isGds: false },
+			{ url: "https://fojik.site/low-gds", isGds: true },
+		] });
+		const selected = version.entries[1];
+		if (selected?.kind !== "download") throw new Error("Expected a download");
+		return selected;
+	});
+	expect(result).toEqual({ urls: ["https://fojik.site/file"] });
+	expect(requests.slice(6)).toEqual([
+		["https://fojik.site/selected", "POST", "clouddownload=", { Referer: "https://fojik.site/selected" }],
+	]);
+});
+
+test("follows the batch and episode headings on the Loki landing page", async () => {
+	const batch = new URL("batch", qualityList.url).href;
+	const episodes = new URL("episodes", qualityList.url).href;
+	const selectedUrl = "https://fojik.site/episodes/one";
+	const { request, requests } = fixture([
+		...flow(), {
+			...qualityList,
+			body: `<main><div class="entry-content">
+				<h2><a href="batch">Zip Batch</a></h2><h2>OR</h2>
+				<h2><a href="episodes">Single Episodes</a></h2>
+				<h2 hidden><a href="hidden">Zip Batch</a></h2>
+				<h2><a href="https://example.com/outside">Zip Batch</a></h2>
+				<h2><a href="#top">Single Episodes</a></h2>
+				</div></main>`,
+		}, {
+			status: 200, url: batch,
+			body: '<blockquote>Dual Audio</blockquote><p><strong>720p <a href="batch-file">GDrive</a></strong></p>',
+		}, {
+			status: 200, url: "https://fojik.site/episodes/",
+			body: `<h2><a href="${batch}">Zip Batch Files : Here</a></h2>
+				<blockquote>Epi 1</blockquote><li><strong>720p <a href="one">GDrive</a></strong></li>`,
+		}, {
+			status: 200, url: selectedUrl, body: '<a class="btn" href="/file">R2 Download</a>',
+		},
+	]);
+
+	const result = await resolveDownloadLinks(movieUrl, request, async ([batches, singles], sourceUrl) => {
+		expect(sourceUrl).toBe(qualityList.url);
+		expect(batches).toMatchObject({ kind: "batch", label: "Zip Batch", entries: [
+			{ kind: "version", label: "Dual Audio", entries: [{ kind: "download", label: "720p" }] },
+		] });
+		expect(singles).toMatchObject({ kind: "episodes", label: "Single Episodes", entries: [
+			{ kind: "episode", label: "Epi 1" },
+		] });
+		if (singles?.kind !== "episodes") throw new Error("Expected single episodes");
+		const [episode] = singles.entries;
+		if (episode?.kind !== "episode") throw new Error("Expected an episode");
+		const [selected] = episode.entries;
+		if (selected?.kind !== "download") throw new Error("Expected a download");
+		return selected;
+	});
+	expect(result).toEqual({ urls: ["https://fojik.site/file"] });
+	expect(requests.slice(6)).toEqual([
+		[batch, "GET"], [episodes, "GET"],
+		[selectedUrl, "POST", "clouddownload=", { Referer: selectedUrl }],
+	]);
+});
+
+test.each([true, false])("handles a failed linked section when the other section has choices: %s", async (hasChoices) => {
+	const batch = new URL("batch", qualityList.url).href;
+	const episodes = new URL("episodes", qualityList.url).href;
+	const { request, requests } = fixture([
+		...flow(), {
+			...qualityList,
+			body: `<h2><a href="batch">Zip Batch</a></h2><h2><a href="batch#top">Zip Batch</a></h2>
+				<h2><a href="episodes">Single Episodes</a></h2>`,
+		},
+		{ status: 503, url: batch, body: "" },
+		{
+			status: 200, url: episodes,
+			body: hasChoices ? '<p><strong>720p <a href="/one">GDrive</a></strong></p>'
+				: '<h2><a href="batch">Zip Batch</a></h2>',
+		},
+	]);
+
+	const result = await resolveDownloadListing(movieUrl, request);
+	if (hasChoices) {
+		expect(result).toMatchObject({
+			sourceUrl: qualityList.url,
+			entries: [{ kind: "episodes", label: "Single Episodes" }],
+			choices: [{ kind: "download", label: "720p" }],
+		});
+	} else {
+		expect(result).toMatchObject({ qualityPageUrl: qualityList.url });
+	}
+	expect(requests.slice(6)).toEqual([[batch, "GET"], [episodes, "GET"]]);
+});
+
+test("returns the effective quality page when its layout has no usable choices", async () => {
+	const { request, requests } = fixture([
+		...flow(),
+		{ ...qualityList, body: '<div class="entry-content"><h2>1080p</h2><a href="#pending">GDS</a></div>' },
+	]);
+
+	expect(await resolveDownloadLinks(movieUrl, request, async () => {
+		throw new Error("Unexpected quality prompt");
+	})).toMatchObject({
+		qualityPageUrl: qualityList.url,
+		warning: expect.stringContaining("Could not find download qualities automatically"),
+	});
+	expect(requests).toHaveLength(6);
 });
 
 test("rejects a non-link from the first download endpoint before asking for quality", async () => {

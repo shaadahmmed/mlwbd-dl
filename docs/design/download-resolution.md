@@ -15,7 +15,7 @@ The request seam takes a URL, method, optional encoded body, and optional header
 3. Find the form with ID `verifying-soruce` or `verifying-source` in the next HTML response and submit its named inputs.
 4. Parse the final page's scripts as text and extract the request made by the download click handler. In [the supplied sample](../../fixtures/download-handler.js), the handler sends a URL-encoded `POST` to `/new/l/api/m` on the final page's origin. It sends `s` from `sss` and `v` from the handler's configured value. Read the request values from the current response and treat the scripts as data.
 5. Send the final POST with `X-Requested-With: XMLHttpRequest`. Return the final endpoint's body verbatim, including an empty body.
-6. Validate the body as a plain-text HTTP(S) URL and fetch the download listing. Present the grouped downloads before visiting a selected link. If the selected download has no GDS link, continue at step 10 with its first usable link.
+6. Validate the body as a plain-text HTTP(S) URL and fetch the download listing. When the listing cannot be fetched or has no usable choices, return a `qualityPageUrl` with a warning so the user can open the page manually. Use the effective listing URL after a successful fetch and the URL returned by the endpoint if the fetch fails. Present the grouped downloads before visiting a selected link. If the selected download has no GDS link, continue at step 10 with its first usable link.
 7. Fetch the selected GDS link and submit `form#verifying-source`. Set `Referer` to the selected link's origin followed by a slash.
 8. Submit the next verification form, which can use `verifying-soruce` or `verifying-source`. Set `Referer` to the full effective URL of the page containing the form.
 9. Read the download script's endpoint, session, and version. Send the POST with `Content-Type: application/json`, `Accept: application/json`, and `X-Requested-With: XMLHttpRequest`. Set `Referer` to the full effective URL of the page containing the script. Validate the response as a plain-text HTTP(S) URL.
@@ -25,7 +25,9 @@ Honor the form method and resolve relative actions against the effective URL of 
 
 ## Download listing
 
-The shared parser reads visible rows in page order. Each listed download keeps its source label and usable provider links. The parser reads version and season headings, separate batch and single-episode sections, and episode or quality subheadings inside them. A listing without headings displays its rows directly. Repeated labels in different groups stay tied to their original provider links.
+The shared parser reads visible rows in page order. Each listed download keeps its source label and usable provider links. It pairs an unlabeled provider row with an adjacent quality paragraph, allowing a horizontal rule between them. The parser reads version and season headings, separate batch and single-episode sections, and episode or quality subheadings inside them. A listing without headings displays its rows directly. Repeated labels in different groups stay tied to their original provider links.
+
+When a landing page has only links to batch or single-episode listings, the resolver fetches each distinct same-origin section once and groups its downloads under the linked heading. It stops after the first level of linked pages and keeps the sections that contain usable downloads.
 
 ## Entry points and verification
 

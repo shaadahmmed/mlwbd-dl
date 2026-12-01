@@ -61,17 +61,19 @@ if (import.meta.main) {
 			}
 
 			console.error("Finding available downloads…");
-			const { urls, warning } = await resolveDownloadLinks(movieUrl, createBunRequest(), async (entries, sourceUrl) => {
+			const result = await resolveDownloadLinks(movieUrl, createBunRequest(), async (entries, sourceUrl) => {
 				const selected = await chooseDownload(entries, sourceUrl, lines);
 				input.close();
 				console.error("Resolving download links…");
 				return selected;
 			});
-			if (warning) console.error(warning);
+			if (result.warning) console.error(result.warning);
+			const qualityPage = "qualityPageUrl" in result;
+			const urls = qualityPage ? [result.qualityPageUrl] : result.urls;
 			for (const [index, url] of urls.entries()) {
 				if (process.stdout.isTTY) {
 					if (index > 0) console.log();
-					const label = index === 0 ? "Main download link" : "Alternate download link";
+					const label = qualityPage ? "Quality page" : index === 0 ? "Main download link" : "Alternate download link";
 					console.log(`${label}: ${url}`);
 				} else {
 					console.log(url);
