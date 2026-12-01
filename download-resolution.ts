@@ -10,6 +10,7 @@ export type DownloadRequest = (
 ) => Promise<{ status: number; url: string; body: string }>;
 
 export type DownloadLinks = { urls: readonly string[]; warning?: string };
+type QualityPageFallback = { qualityPageUrl: string; warning: string; diagnostic: string };
 
 type DownloadResponse = Awaited<ReturnType<DownloadRequest>>;
 type DownloadLog = (message: string) => void;
@@ -27,6 +28,15 @@ export class DownloadResolutionError extends Error {
 const verificationForm = "form:is(#verifying-soruce, #verifying-source)";
 const xhrHeaders = { "X-Requested-With": "XMLHttpRequest" };
 const r2Unavailable = "R2 download is not available";
+
+function qualityPageFallback(qualityPageUrl: string, diagnostic: string, log?: DownloadLog): QualityPageFallback {
+	log?.(diagnostic);
+	return {
+		qualityPageUrl,
+		diagnostic,
+		warning: "Could not find download qualities automatically. Open the quality page to choose manually.",
+	};
+}
 
 // shortcut: Supports the observed click callback and rotated string table. Extend if the handler changes.
 const downloadHandler =
@@ -129,15 +139,31 @@ export async function resolveDownloadListing(
 		"Download endpoint",
 		log,
 	);
-	const listing = await readPage(
-		context,
-		"Download listing",
-		listingUrl.href,
-		"GET",
-	);
-	const { entries, choices } = readDownloadListing(listing.body, listing.url);
+	let listing: DownloadResponse;
+	try {
+		listing = await readPage(context, "Download listing", listingUrl.href, "GET");
+	} catch (error) {
+		if (!(error instanceof DownloadResolutionError)) throw error;
+		return qualityPageFallback(listingUrl.href, error.diagnostic, log);
+	}
+	const { entries, choices, linkedSections } = readDownloadListing(listing.body, listing.url);
+	const visited = new Set<string>();
+	for (const { url, ...section } of linkedSections) {
+		if (visited.has(url)) continue;
+		visited.add(url);
+		try {
+			const page = await readPage(context, "Download listing section", url, "GET");
+			const child = readDownloadListing(page.body, page.url);
+			if (!child.choices.length) continue;
+			entries.push({ ...section, entries: child.entries });
+			choices.push(...child.choices);
+		} catch (error) {
+			if (!(error instanceof DownloadResolutionError)) throw error;
+			log?.(error.diagnostic);
+		}
+	}
 	log?.(`Download listing: found ${choices.length} available downloads`);
-	if (!choices.length) throw new DownloadResolutionError("Download listing", "no downloads were found");
+	if (!choices.length) return qualityPageFallback(listing.url, "Download listing: no downloads were found", log);
 
 	return { entries, choices, sourceUrl: listing.url };
 }
@@ -147,8 +173,10 @@ export async function resolveDownloadLinks(
 	request: DownloadRequest,
 	chooseDownload: (entries: readonly DownloadEntry[], sourceUrl: string) => Promise<ListedDownload>,
 	log?: DownloadLog,
-): Promise<DownloadLinks> {
-	const { entries, choices, sourceUrl } = await resolveDownloadListing(movieUrl, request, log);
+): Promise<DownloadLinks | QualityPageFallback> {
+	const listing = await resolveDownloadListing(movieUrl, request, log);
+	if ("qualityPageUrl" in listing) return listing;
+	const { entries, choices, sourceUrl } = listing;
 	const selected = await chooseDownload(entries, sourceUrl);
 	if (!choices.includes(selected)) throw new Error("Download selection: choose a listed download");
 	return resolveListedDownload(selected, request, log);

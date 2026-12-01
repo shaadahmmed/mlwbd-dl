@@ -87,6 +87,7 @@ function renderListing(tabId: number, cache: DownloadCache) {
 	const expanded = new Set(cache.expandedGroups);
 	let groupIndex = 0;
 	picker.replaceChildren();
+	collection.textContent = "Open collection page";
 	collection.href = cache.listing.sourceUrl;
 	function renderEntries(parent: HTMLElement, items: readonly DownloadEntry[], path: readonly string[]) {
 		for (const item of items) {
@@ -266,15 +267,23 @@ async function loadListing(tabId: number, movieUrl: string) {
 	showStatus("loading", "Finding available downloads", "Reading the download listing.");
 	title.focus();
 	try {
-		const { entries, sourceUrl } = await resolveDownloadListing(movieUrl, request, console.info);
-		renderListing(tabId, await cacheDownloadListing(tabId, movieUrl, { entries, sourceUrl }));
+		const listing = await resolveDownloadListing(movieUrl, request, console.info);
+		if (!("qualityPageUrl" in listing)) {
+			const { entries, sourceUrl } = listing;
+			renderListing(tabId, await cacheDownloadListing(tabId, movieUrl, { entries, sourceUrl }));
+			return;
+		}
+		showStatus("warning", "Manual download", listing.warning);
+		collection.textContent = "Open quality page";
+		collection.href = listing.qualityPageUrl;
+		collection.hidden = false;
 	} catch (error) {
 		showError(error);
-		button.textContent = "Try again";
-		button.classList.remove("secondary");
-		button.hidden = false;
-		button.focus();
 	}
+	button.textContent = "Try again";
+	button.classList.remove("secondary");
+	button.hidden = false;
+	(collection.hidden ? button : collection).focus();
 }
 
 const [tab] = await browserApi.tabs.query({ active: true, currentWindow: true }).catch(() => []);

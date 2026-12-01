@@ -15,10 +15,12 @@ export type ListedDownload = {
 };
 
 export type DownloadEntry = DownloadGroup | ListedDownload;
+type LinkedSection = { kind: "batch" | "episodes"; label: string; url: string };
 
 const rows = ":is(li, p):has(strong):has(a[href])";
 const headings = "blockquote, h1, h2, h3, h4, h5, h6";
 const headingCandidates = `${headings}, p, em, span, strong`;
+const splitQualityLabel = /^(?:\d+(?:\.\d+)?\s*[GM]i?B\s+)?(?:(?:HEVC|AVC|x26[45])\s+)?(?:\d{3,4}p|[248]K)\b/i;
 
 function cleanText(text: string) {
 	return text.replace(/\s+/g, " ").trim();
@@ -76,6 +78,14 @@ export function readDownloadListing(html: string, pageUrl: string) {
 		}
 	}
 
+	function precedingQualityLabel(row: HtmlElements) {
+		let previous = row.prev();
+		if (previous.is("hr")) previous = previous.prev();
+		if (!previous.is("p:has(strong)") || previous.find("a").length) return;
+		const label = cleanText(previous.text()).replace(/\uFFFD+$/, "").trimEnd();
+		if (splitQualityLabel.test(label)) return label;
+	}
+
 	function addDownload(row: HtmlElements) {
 		const element = row[0];
 		const label = row.find("strong").toArray()
@@ -85,7 +95,7 @@ export function readDownloadListing(html: string, pageUrl: string) {
 				text.find("a").remove();
 				return cleanText(text.text()).replace(/\s*[:|]\s*(?:\|.*)?$/, "");
 			})
-			.find(Boolean);
+			.find(Boolean) ?? precedingQualityLabel(row);
 		if (!label || /^(?:note|runtime|audio)\s*:/i.test(label)) return;
 
 		const links: ListedDownload["links"] = [];
@@ -140,7 +150,23 @@ export function readDownloadListing(html: string, pageUrl: string) {
 	}
 
 	walk(root);
-	return { entries: nonemptyGroups(entries), choices };
+
+	const linkedSections: LinkedSection[] = [];
+	if (!choices.length) {
+		const source = new URL(pageUrl);
+		source.hash = "";
+		for (const anchor of root.find(`:is(${headings}) a[href]`)) {
+			const link = $(anchor);
+			const label = cleanText(link.text());
+			const kind = /^(?:Zip )?Batch$/i.test(label) ? "batch" : /^Single Episodes$/i.test(label) ? "episodes" : undefined;
+			if (!kind) continue;
+			const url = readAnchorUrl(link.attr("href"), pageUrl);
+			if (!url || url.origin !== source.origin) continue;
+			url.hash = "";
+			if (url.href !== source.href) linkedSections.push({ kind, label, url: url.href });
+		}
+	}
+	return { entries: nonemptyGroups(entries), choices, linkedSections };
 }
 
 function nonemptyGroups(entries: DownloadEntry[]): DownloadEntry[] {
