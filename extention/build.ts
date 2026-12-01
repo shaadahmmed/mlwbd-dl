@@ -1,6 +1,10 @@
 import { downloadOrigins } from "../download-origins";
 
-const outdir = "dist/chrome";
+const browser = Bun.argv[2] ?? "chrome";
+if (browser !== "chrome" && browser !== "firefox") {
+	throw new Error(`Unsupported browser: ${browser}`);
+}
+const outdir = `dist/${browser}`;
 const icons = {
 	16: "icons/icon-16.png",
 	32: "icons/icon-32.png",
@@ -22,13 +26,20 @@ const manifest = {
 		default_popup: "popup.html",
 		default_icon: { 16: icons[16], 32: icons[32] },
 	},
-	background: { service_worker: "background.js" },
+	...(browser === "firefox" ? {
+		background: { scripts: ["background.js"] },
+		browser_specific_settings: {
+			gecko: { id: "fojik-downloads@shaadahmmed", strict_min_version: "140.0" },
+		},
+	} : {
+		background: { service_worker: "background.js" },
+	}),
 };
 
-await Bun.build({ entrypoints: ["chrome/popup.ts", "chrome/background.ts"], target: "browser", outdir });
+await Bun.build({ entrypoints: ["extention/popup.ts", "extention/background.ts"], target: "browser", outdir });
 await Promise.all([
 	Bun.write(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`),
-	Bun.write(`${outdir}/popup.html`, Bun.file("chrome/popup.html")),
-	Bun.write(`${outdir}/popup.css`, Bun.file("chrome/popup.css")),
+	Bun.write(`${outdir}/popup.html`, Bun.file("extention/popup.html")),
+	Bun.write(`${outdir}/popup.css`, Bun.file("extention/popup.css")),
 	...Object.values(icons).map((path) => Bun.write(`${outdir}/${path}`, Bun.file(`assets/${path}`))),
 ]);

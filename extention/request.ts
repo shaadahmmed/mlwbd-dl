@@ -1,30 +1,10 @@
 /// <reference lib="dom" />
 
 import type { DownloadRequest } from "../download-resolution";
-
-type HeaderRule = {
-	id: number;
-	action: {
-		type: "modifyHeaders";
-		requestHeaders: { header: string; operation: "set"; value: string }[];
-	};
-	condition: {
-		initiatorDomains: string[];
-		regexFilter: string;
-		isUrlFilterCaseSensitive: true;
-		requestMethods: ("get" | "post")[];
-		resourceTypes: ["xmlhttprequest"];
-	};
-};
-
-declare const chrome: {
-	runtime: { id: string };
-	declarativeNetRequest: {
-		updateSessionRules(options: { removeRuleIds: number[]; addRules?: HeaderRule[] }): Promise<void>;
-	};
-};
+import { browserApi } from "./browser-api";
 
 const headerRuleId = 1;
+const extensionHost = new URL(browserApi.runtime.getURL("")).hostname;
 
 export const request: DownloadRequest = (url, method, body, requestHeaders) =>
 	navigator.locks.request("download-request", async () => {
@@ -40,14 +20,14 @@ export const request: DownloadRequest = (url, method, body, requestHeaders) =>
 			return value === null ? [] : [{ header, operation: "set" as const, value }];
 		});
 		const removeRuleIds = [headerRuleId];
-		const rules = chrome.declarativeNetRequest;
+		const rules = browserApi.declarativeNetRequest;
 		await rules.updateSessionRules({
 			removeRuleIds,
 			addRules: rewrittenHeaders.length ? [{
 				id: headerRuleId,
 				action: { type: "modifyHeaders", requestHeaders: rewrittenHeaders },
 				condition: {
-					initiatorDomains: [chrome.runtime.id],
+					initiatorDomains: [extensionHost],
 					regexFilter: `^${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
 					isUrlFilterCaseSensitive: true,
 					requestMethods: [method === "GET" ? "get" : "post"],

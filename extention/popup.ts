@@ -3,14 +3,9 @@
 import { isFojikUrl, parseMovieUrl } from "../download-origins";
 import type { DownloadEntry, ListedDownload } from "../download-listing";
 import { resolveDownloadListing, resolveListedDownload, type DownloadLinks } from "../download-resolution";
+import { browserApi } from "./browser-api";
 import { cacheDownloadListing, readDownloadCache, updateDownloadCache, type DownloadCache } from "./download-cache";
 import { request } from "./request";
-
-declare const chrome: {
-	tabs: {
-		query(options: { active: boolean; currentWindow: boolean }): Promise<{ id?: number; url?: string }[]>;
-	};
-};
 
 const view = document.querySelector<HTMLElement>("#view")!;
 const status = document.querySelector<HTMLElement>("#status")!;
@@ -282,7 +277,7 @@ async function loadListing(tabId: number, movieUrl: string) {
 	}
 }
 
-const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+const [tab] = await browserApi.tabs.query({ active: true, currentWindow: true }).catch(() => []);
 const tabUrl = URL.parse(tab?.url ?? "");
 const fojikUrl = tabUrl && isFojikUrl(tabUrl) ? tabUrl : null;
 const movieUrl = parseMovieUrl(tab?.url ?? "");

@@ -18,12 +18,21 @@ In a terminal, the CLI labels the first result **Main download link** and any ot
 
 1. Run `bun run build:chrome`.
 2. Open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select `dist/chrome`.
-3. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
-4. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
+
+## Firefox
+
+1. Run `bun run build:firefox`.
+2. In Firefox 140 or newer, open `about:debugging#/runtime/this-firefox`.
+3. Choose **Load Temporary Add-on** and select `dist/firefox/manifest.json`. The add-on stays installed until you restart Firefox. [Mozilla installation guide](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Your_first_WebExtension#installing)
+
+## Using the browser extension
+
+1. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
+2. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
 
 On a tab outside Fojik, select **Open Fojik** to open the catalog in a new tab.
 
-Both entry points display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.
+The CLI and browser extensions display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.
 
 Inspect the popup and open its DevTools Console to view download step logs.
 

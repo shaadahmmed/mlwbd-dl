@@ -2,7 +2,8 @@
   "name": "mlwbd-dl",
   "private": true,
   "scripts": {
-    "build:chrome": "bun run chrome/build.ts"
+    "build:chrome": "bun run extention/build.ts",
+    "build:firefox": "bun run extention/build.ts firefox"
   },
   "devDependencies": {
     "@types/bun": "latest"
