@@ -4,9 +4,9 @@
   "private": true,
   "scripts": {
     "bot": "bun --env-file=.env telegram/local.ts",
-    "build:chrome": "bun run extention/build.ts",
-    "build:firefox": "bun run extention/build.ts firefox",
-    "package:extensions": "bash extention/package.sh"
+    "build:chrome": "bun run extension/build.ts",
+    "build:firefox": "bun run extension/build.ts firefox",
+    "package:extensions": "bash extension/package.sh"
   },
   "devDependencies": {
     "@types/bun": "latest"

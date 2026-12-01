@@ -1,8 +1,47 @@
+![Fojik downloads logo](assets/icons/icon-128.png)
+
 # Fojik downloads
 
-Install dependencies with `bun install --frozen-lockfile`.
+Find download links for Fojik movie and series pages with the browser extension, Bun CLI, or Telegram bot.
 
-## Bun
+## For installers
+
+Download the ZIP for your browser from **Assets**. [Latest GitHub release](https://github.com/shaadahmmed/mlwbd-dl/releases/latest)
+
+### Chrome
+
+1. Extract the ZIP ending in `-chrome.zip`.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
+
+### Firefox
+
+1. In Firefox 140 or newer, open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on** and select the ZIP ending in `-firefox.zip`.
+
+The GitHub ZIP is unsigned, so Firefox removes the add-on when you restart the browser. [Mozilla’s temporary installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
+
+### Use the browser extension
+
+1. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
+2. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
+
+On a tab outside Fojik, select **Open Fojik** to open the catalog in a new tab.
+
+The CLI and browser extensions display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.
+
+## For developers
+
+From the repository root, install dependencies with `bun install --frozen-lockfile`.
+
+### Build the browser extension
+
+- For Chrome, run `bun run build:chrome`, then select `dist/chrome` in **Load unpacked**.
+- For Firefox, run `bun run build:firefox`, then select `dist/firefox/manifest.json` in **Load Temporary Add-on**.
+
+Inspect the popup and open its DevTools Console to view download step logs.
+
+### Run the Bun CLI
 
 ```sh
 bun run script.ts
@@ -14,7 +53,7 @@ Use a movie page URL from `fojik.com` or `fojik.site` to resolve its first downl
 
 In a terminal, the CLI labels the first result **Main download link** and any others **Alternate download link**. When stdout is piped or redirected, it writes one plain URL per line. Prompts, progress, warnings, and errors go to stderr. Run `bun run script.ts --help` for usage.
 
-## Telegram local testing
+### Test the Telegram bot locally
 
 Set `TELEGRAM_BOT_TOKEN` and the comma-separated `TELEGRAM_ALLOWED_USER_IDS` in `.env`. Use a bot with an empty webhook configuration and run one poller per bot. The local runner keeps menus in memory and handles different chats concurrently.
 
@@ -38,30 +77,6 @@ Keep `.telegram-inbox-<bot-id>.sqlite` in the working directory across restarts.
 
 The [hosted deployment](docs/design/telegram-worker-validation.md) is pending upstream access from the intended host.
 
-## Chrome
-
-1. Run `bun run build:chrome`.
-2. Open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Select `dist/chrome`.
-
-## Firefox
-
-1. Run `bun run build:firefox`.
-2. In Firefox 140 or newer, open `about:debugging#/runtime/this-firefox`.
-3. Choose **Load Temporary Add-on** and select `dist/firefox/manifest.json`. The add-on stays installed until you restart Firefox. [Mozilla installation guide](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Your_first_WebExtension#installing)
-
-## Using the browser extension
-
-1. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
-2. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
-
-On a tab outside Fojik, select **Open Fojik** to open the catalog in a new tab.
-
-The CLI and browser extensions display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.
-
-Inspect the popup and open its DevTools Console to view download step logs.
+### Run the test suite
 
 Run the fixture tests with `bun test`.
-
-## Browser extension releases
-
-Run `bun run package:extensions` to create the Chrome, Firefox, and Firefox source ZIPs in `dist/release/`. See the [release guide](docs/extension-release.md) for the first Mozilla submission and tag-based updates.
