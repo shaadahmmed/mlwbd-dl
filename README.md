@@ -18,15 +18,19 @@ In a terminal, the CLI labels the first result **Main download link** and any ot
 
 Set `TELEGRAM_BOT_TOKEN` and the comma-separated `TELEGRAM_ALLOWED_USER_IDS` in `.env`. Use a bot with an empty webhook configuration. The local runner polls Telegram and keeps menus in memory while it runs. `TELEGRAM_WEBHOOK_SECRET` is used for webhook deployments.
 
+Set `TELEGRAM_ADMIN_USER_IDS` to the approved IDs that should manage access. If the initial allowlist contains one ID and the admin setting is omitted, that ID is the administrator.
+
 ```sh
 bun run bot --check  # Check the token and webhook status
 bun run bot          # Start polling
 ```
 
 1. In an approved private chat with the bot, send `/start`.
-2. Open **Latest Movies**, or open **Categories** and pick a Category. Tap the number next to a title. Use **Next** and **Previous** to browse.
-3. Send a title to try search, or paste a Fojik Movie page URL to go directly to its Download listing.
-4. Open the relevant version, quality, or season and tap a Listed download. The bot replies with links and any resolver warning.
+2. Open **Latest Movies** or **Categories**, then tap a title to see its poster and Download listing. Use **Next**, **Previous**, and **Back** to navigate.
+3. Tap **Search by title** and send a movie or series name, or paste a Fojik Movie page URL to go directly to its Download listing.
+4. Pick a Listed download and use **Download** or **Copy link**. For longer URLs, **Copy link** opens the full URL in a copyable block.
+
+Administrators can open **Manage users** to add someone by Telegram ID or use **Validate user** to approve a pending request. The other person can send `/start` in a private chat to request access and see their ID. Approvals are saved in the bot's local `.telegram-users-<bot-id>.json` file. Pending requests are kept in memory, so users can resend `/start` after a restart.
 
 Keep the terminal open while testing. Press `Ctrl+C` to stop. Menu buttons expire after 10 minutes and when the process exits.
 

@@ -1,15 +1,39 @@
 import { load } from "cheerio";
+import { readAnchorUrl } from "../download-listing";
 import { isFojikUrl, parseMovieUrl } from "../download-origins";
 import type { DownloadRequest } from "../download-resolution";
 
-export type CatalogEntry = { label: string; url: string };
+export type CatalogEntry = { label: string; url: string; poster?: string };
 type CatalogKind = "latest" | "categories" | "category" | "search";
 const home = "https://fojik.com/";
+
+function readPosterUrl(href: string | undefined, base: string) {
+	const url = readAnchorUrl(href, base);
+	if (!url) return;
+	url.pathname = url.pathname.replace(/-\d+x\d+(?=\.[a-z0-9]+$)/i, "");
+	return url.href;
+}
 
 export function searchUrl(query: string) {
 	const url = new URL(home);
 	url.searchParams.set("s", query);
 	return url.href;
+}
+
+export function readMovieDetails(html: string, url: string) {
+	if (!parseMovieUrl(url)) return;
+	const $ = load(html);
+	const title = $(".sheader h1, #single h1, main h1").first().text().replace(/\s+/g, " ").trim()
+		|| $('meta[property="og:title"]').first().attr("content")?.trim();
+	const poster = $(".sheader .poster img").first();
+	const images = [
+		poster.attr("data-src"),
+		poster.attr("src"),
+		$('meta[property="og:image:secure_url"]').first().attr("content"),
+		$('meta[property="og:image"]').first().attr("content"),
+	];
+	const banner = images.map(image => readPosterUrl(image, url)).find(Boolean);
+	return { title, banner };
 }
 
 export async function readCatalog(request: DownloadRequest, kind: CatalogKind, url = home) {
@@ -45,7 +69,9 @@ export async function readCatalog(request: DownloadRequest, kind: CatalogKind, u
 		const date = node.closest(".data").children("span").first().text();
 		const year = /\b(?:19|20)\d{2}\b/.exec(date)?.[0];
 		const label = year && !title.includes(year) ? `${title} (${year})` : title;
-		entries.push({ label, url: href.href });
+		const image = node.closest("article").find(".poster img, .thumbnail img").first();
+		const poster = readPosterUrl(image.attr("data-src") || image.attr("src"), source.href);
+		entries.push({ label, url: href.href, poster });
 		seen.add(href.href);
 	}
 

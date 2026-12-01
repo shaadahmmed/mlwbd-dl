@@ -13,7 +13,7 @@ Both homepage responses contained Cloudflare error `1106`, which Cloudflare docu
 
 The same machine that deployed the probe fetched both homepages with HTTP 200. The existing Bun resolver, run locally against `fojik.com`, loaded seven Listed downloads for the movie and two for the series. A selected download from each returned two links without a warning. The Worker result blocks the hosting check in [issue 6](https://github.com/shaadahmmed/mlwbd-dl/issues/6). Continuing requires the site's approval for Worker traffic or an agreed $0 host that can complete the same checks.
 
-The local Title search returned 30 distinct Movie page URLs on each of the first two pages. The body pager on page 1 links to `/page/2/?s=t` and on page 2 links to `/page/3/?s=t`. The body links preserve the query-string route. The trimmed responses are available as [page 1](../../examples/search-paged-1.html) and [page 2](../../examples/search-paged-2.html).
+The local Title search returned 30 distinct Movie page URLs on each of the first two pages. The body pager on page 1 links to `/page/2/?s=t` and on page 2 links to `/page/3/?s=t`. The body links preserve the query-string route.
 
 ## Deployment inputs
 
