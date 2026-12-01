@@ -1,7 +1,7 @@
 import { load } from "cheerio";
-import { readAnchorUrl } from "../download-listing";
-import { isFojikUrl, parseMovieUrl } from "../download-origins";
-import type { DownloadRequest } from "../download-resolution";
+import { readAnchorUrl } from "./download-listing";
+import { isFojikUrl, parseMovieUrl } from "./download-origins";
+import type { DownloadRequest } from "./download-resolution";
 
 export type CatalogEntry = { label: string; url: string; poster?: string; year?: string };
 type CatalogKind = "latest" | "categories" | "category" | "search";

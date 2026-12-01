@@ -2,7 +2,7 @@ import type { DownloadEntry } from "../download-listing";
 import { parseMovieUrl } from "../download-origins";
 import { DownloadResolutionError, resolveDownloadListing, resolveListedDownload, type DownloadRequest } from "../download-resolution";
 import { parseUserId, UserAccessError, type UserAccess } from "./access";
-import { CatalogError, readCatalog, readMovieDetails, searchUrl, type CatalogEntry } from "./catalog";
+import { CatalogError, readCatalog, readMovieDetails, searchUrl, type CatalogEntry } from "../catalog";
 
 type Sender = { id: number; first_name?: string; username?: string };
 type Chat = { id: number; type: string };

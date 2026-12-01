@@ -26,7 +26,7 @@ The GitHub ZIP is unsigned, so Firefox removes the add-on when you restart the b
 1. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
 2. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
 
-On a tab outside Fojik, select **Open Fojik** to open the catalog in a new tab.
+Use **Search** from any tab to find a movie or series in Fojik. On the Fojik homepage, expand **Categories** and select a category to open it in a new tab. On other pages, **Open Fojik** opens the homepage in a new tab.
 
 The CLI and browser extensions display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.
 

@@ -26,7 +26,7 @@ done
 
 zip -q -X -MM "$staging/fojik-downloads-$version-firefox-source.zip" \
   README.md PRIVACY.md docs/extension-release.md package.json bun.lock tsconfig.json \
-  download-{listing,origins,resolution}.ts extension/*.ts extension/popup.{html,css} \
+  catalog.ts download-{listing,origins,resolution}.ts extension/*.ts extension/popup.{html,css} \
   extension/package.sh extension/boolbase-LICENSE assets/icon.svg assets/icons/icon-{16,32,48,64,128}.png
 
 for archive in "$staging/"*.zip; do

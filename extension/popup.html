@@ -13,6 +13,15 @@
 			<span id="site" class="site" hidden></span>
 		</header>
 		<main id="view">
+			<form id="catalog-search" class="catalog-search" role="search" action="https://fojik.com/" method="get" target="_blank" rel="noopener noreferrer" hidden>
+				<input type="search" name="s" aria-label="Movie or series title" placeholder="Movie or series title" required pattern=".*\S.*">
+				<button class="action" type="submit">Search</button>
+			</form>
+			<details id="categories" class="categories" hidden>
+				<summary>Categories</summary>
+				<p id="categories-status" role="status" hidden></p>
+				<div id="category-links" class="category-links"></div>
+			</details>
 			<section id="status" class="status" data-tone="loading" aria-labelledby="title">
 				<div class="status-icon" aria-hidden="true"></div>
 				<div role="status" aria-atomic="true">
@@ -25,7 +34,7 @@
 			<ul id="links" class="links" aria-label="Download links" hidden></ul>
 			<button id="back" class="action secondary" type="button" hidden>Back to downloads</button>
 			<button id="resolve-download" class="action" type="button" hidden>Resolve download</button>
-			<a id="open-fojik" class="action" href="https://fojik.com/" target="_blank" rel="noopener noreferrer" hidden>Open Fojik</a>
+			<a id="open-fojik" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open Fojik</a>
 		</main>
 		<template id="copy-icons">
 			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

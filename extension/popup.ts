@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 
+import { readCatalog } from "../catalog";
 import { isFojikUrl, parseMovieUrl } from "../download-origins";
 import type { DownloadEntry, ListedDownload } from "../download-listing";
 import { resolveDownloadListing, resolveListedDownload, type DownloadLinks } from "../download-resolution";
@@ -13,7 +14,11 @@ const title = document.querySelector<HTMLHeadingElement>("#title")!;
 const description = document.querySelector<HTMLParagraphElement>("#description")!;
 const site = document.querySelector<HTMLSpanElement>("#site")!;
 const button = document.querySelector<HTMLButtonElement>("#resolve-download")!;
+const search = document.querySelector<HTMLFormElement>("#catalog-search")!;
 const openFojik = document.querySelector<HTMLAnchorElement>("#open-fojik")!;
+const categories = document.querySelector<HTMLDetailsElement>("#categories")!;
+const categoriesStatus = document.querySelector<HTMLParagraphElement>("#categories-status")!;
+const categoryLinks = document.querySelector<HTMLDivElement>("#category-links")!;
 const picker = document.querySelector<HTMLDivElement>("#downloads")!;
 const collection = document.querySelector<HTMLAnchorElement>("#collection")!;
 const back = document.querySelector<HTMLButtonElement>("#back")!;
@@ -286,6 +291,35 @@ async function loadListing(tabId: number, movieUrl: string) {
 	(collection.hidden ? button : collection).focus();
 }
 
+function showCategories(home: string) {
+	categories.hidden = false;
+	let loading = false;
+	categories.addEventListener("toggle", async () => {
+		if (!categories.open || loading || categoryLinks.childElementCount) return;
+		loading = true;
+		categoriesStatus.textContent = "Loading categories…";
+		categoriesStatus.hidden = false;
+		try {
+			const { entries } = await readCatalog(request, "categories", home);
+			for (const entry of entries) {
+				const link = document.createElement("a");
+				link.textContent = entry.label;
+				link.href = entry.url;
+				link.target = "_blank";
+				link.rel = "noopener noreferrer";
+				categoryLinks.append(link);
+			}
+			categoriesStatus.hidden = entries.length > 0;
+			categoriesStatus.textContent = entries.length ? "" : "No categories found.";
+		} catch (error) {
+			console.error(error);
+			categoriesStatus.textContent = "Couldn’t load categories. Reopen Categories to retry.";
+		} finally {
+			loading = false;
+		}
+	});
+}
+
 const [tab] = await browserApi.tabs.query({ active: true, currentWindow: true }).catch(() => []);
 const tabUrl = URL.parse(tab?.url ?? "");
 const fojikUrl = tabUrl && isFojikUrl(tabUrl) ? tabUrl : null;
@@ -293,7 +327,15 @@ const movieUrl = parseMovieUrl(tab?.url ?? "");
 if (fojikUrl) {
 	site.textContent = fojikUrl.hostname;
 	site.hidden = false;
+	search.action = fojikUrl.origin + "/";
 }
+if (fojikUrl?.pathname === "/" && !fojikUrl.searchParams.has("s")) {
+	showCategories(search.action);
+} else {
+	openFojik.href = search.action;
+	openFojik.hidden = false;
+}
+search.hidden = false;
 const tabId = tab?.id;
 if (movieUrl && tabId !== undefined) {
 	const cached = await readDownloadCache(tabId, movieUrl.href).catch(console.error);
@@ -304,14 +346,6 @@ if (movieUrl && tabId !== undefined) {
 		showStatus("ready", "Movie page detected", "Find the available downloads on this page.");
 		button.hidden = false;
 	}
-} else if (fojikUrl?.pathname === "/") {
-	showStatus("info", "Fojik homepage", "Pick a movie from the catalog, then open this popup again.");
-} else if (fojikUrl) {
-	showStatus("info", "Open a movie page", "You’re browsing Fojik. Open a movie from the catalog to find its download links.");
-	openFojik.textContent = "Go to Fojik homepage";
-	openFojik.href = fojikUrl.origin;
-	openFojik.hidden = false;
 } else {
 	status.hidden = true;
-	openFojik.hidden = false;
 }
