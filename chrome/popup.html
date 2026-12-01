@@ -2,19 +2,41 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<title>Fojik downloads</title>
-		<style>
-			body { margin: 16px; min-width: 320px; font: 14px system-ui, sans-serif; }
-			button { font: inherit; }
-			#qualities { display: flex; flex-wrap: wrap; gap: 8px; }
-			pre { max-height: 360px; overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; }
-			pre:empty { margin: 0; }
-		</style>
+		<link rel="stylesheet" href="popup.css">
 	</head>
 	<body>
-		<button id="resolve-download" type="button" disabled>Resolve download</button>
-		<pre id="result" aria-live="polite"></pre>
-		<div id="qualities"></div>
+		<header class="header">
+			<span class="brand-icon" aria-hidden="true">↓</span>
+			<strong>Fojik <span>Downloads</span></strong>
+			<span id="site" class="site" hidden></span>
+		</header>
+		<main id="view">
+			<section id="status" class="status" data-tone="loading" aria-labelledby="title">
+				<div class="status-icon" aria-hidden="true"></div>
+				<div role="status" aria-atomic="true">
+					<h1 id="title" tabindex="-1">Checking this tab</h1>
+					<p id="description">Looking for a Fojik movie page.</p>
+				</div>
+			</section>
+			<a id="collection" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open collection page</a>
+			<div id="downloads" class="downloads" role="group" aria-label="Available downloads" hidden></div>
+			<ul id="links" class="links" aria-label="Download links" hidden></ul>
+			<button id="back" class="action secondary" type="button" hidden>Back to downloads</button>
+			<button id="resolve-download" class="action" type="button" hidden>Resolve download</button>
+			<a id="open-fojik" class="action" href="https://fojik.com/" target="_blank" rel="noopener noreferrer" hidden>Open Fojik</a>
+		</main>
+		<template id="copy-icons">
+			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<g data-icon="copy">
+					<rect x="8" y="8" width="12" height="12" rx="2"/>
+					<path d="M6 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+				</g>
+				<path data-icon="copied" d="m5 12 4 4L19 6"/>
+				<path data-icon="error" d="m6 6 12 12M18 6 6 18"/>
+			</svg>
+		</template>
 		<script src="popup.js" type="module"></script>
 	</body>
 </html>

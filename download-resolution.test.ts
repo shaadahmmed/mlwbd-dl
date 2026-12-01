@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import type { ListedDownload } from "./download-listing";
 import { resolveDownload, resolveDownloadLinks, type DownloadRequest } from "./download-resolution";
 
 const movieUrl = "https://fojik.com/movies/a-film/";
@@ -128,10 +129,14 @@ test.each([
 		},
 	]);
 
-	const resolved = await resolveDownloadLinks(movieUrl, request, async (qualities) => {
-		expect(qualities).toEqual(["720p", "1080p"]);
+	const resolved = await resolveDownloadLinks(movieUrl, request, async (entries, sourceUrl) => {
+		expect(entries.map(({ label }) => label)).toEqual(["720p", "1080p"]);
+		expect(sourceUrl).toBe(qualityList.url);
 		expect(requests).toHaveLength(6);
-		return 1;
+		const selected = entries[1]!;
+		if (selected.kind !== "download") throw new Error("Expected a download");
+		expect(selected.links.map(({ provider }) => provider)).toEqual(["Mirror", "GDS Link"]);
+		return selected;
 	}, (line) => logs.push(line));
 
 	expect(resolved).toEqual(result);
@@ -157,8 +162,8 @@ test.each([
 		],
 		[finalUrl, "POST", "clouddownload=", { Referer: finalUrl }],
 	]);
-	expect(logs).toContain('Quality list: available qualities [{"label":"720p","hasGds":false},{"label":"1080p","hasGds":true}]');
-	expect(logs).toContain('Quality selection: chose "1080p"');
+	expect(logs).toContain("Download listing: found 2 available downloads");
+	expect(logs).toContain('Download selection: chose "1080p"');
 	expect(logs).toContain('GDS verification form: submitting fields ["FU5"]');
 	expect(logs).toContain('GDS verification form request headers: {"Referer":"https://en.technews24.site/"}');
 	expect(logs).toContain('GDS confirmation form request headers: {"Referer":"https://sharelink-3.shop/dld2.php?[redacted]"}');
@@ -175,11 +180,77 @@ test("keeps the manual URL when a selected link without GDS rejects the R2 POST"
 		...flow(), qualityList, { status: 405, url: mirrorUrl, body: "<p>Mirror</p>" },
 	]);
 
-	expect(await resolveDownloadLinks(movieUrl, request, async () => 0)).toEqual({
+	expect(await resolveDownloadLinks(movieUrl, request, async ([selected]) => {
+		if (selected?.kind !== "download") throw new Error("Expected a download");
+		return selected;
+	})).toEqual({
 		urls: [mirrorUrl],
 		warning: "R2 download is not available\nNo GDS link for 720p. Use this link manually.",
 	});
 	expect(requests.slice(6)).toEqual([[mirrorUrl, "POST", "clouddownload=", { Referer: mirrorUrl }]]);
+});
+
+test.each([
+	{
+		name: "seasons with the same episode labels",
+		html: `<blockquote><h2>Season 1</h2></blockquote>
+			<ul><li><strong>Epi 1 [361MB]</strong> <a href="/season-1">Mirror</a></li></ul>
+			<blockquote><h2>Season 2</h2></blockquote>
+			<ul><li><strong>Epi 1 [361MB]</strong> <a href="/selected">Mirror</a></li></ul>`,
+		paths: ["Season 1 / Epi 1 [361MB]", "Season 2 / Epi 1 [361MB]"],
+	},
+	{
+		name: "batch and single episode sections",
+		html: `<blockquote><h2>Zip Batch</h2></blockquote>
+			<ul><li><strong>4K HDR Epi 1-4 [4.78GB] : <a href="/batch">Mirror</a></strong></li></ul>
+			<blockquote><h2>Single Episodes</h2></blockquote>
+			<em>Epi 1</em>
+			<ul><li><strong>4K HDR [1.53GB]</strong> <a href="/episode-1">Mirror</a></li></ul>
+			<em>Epi 2</em>
+			<p><strong>Note: 4K requires HDR support. <a href="/vlc">VLC Player</a></strong></p>
+			<ul><li><strong>4K HDR [1.53GB]</strong> <a href="/selected">Mirror</a></li></ul>`,
+		paths: ["Zip Batch / 4K HDR Epi 1-4 [4.78GB]", "Single Episodes / Epi 1 / 4K HDR [1.53GB]",
+			"Single Episodes / Epi 2 / 4K HDR [1.53GB]"],
+	},
+	{
+		name: "legacy seasons with quality headings",
+		html: `<blockquote><h3>Season 1</h3></blockquote>
+			<span><em><strong>480p</strong></em></span>
+			<ul><li><strong>Epi 1-10 All [1.82GB] : <a href="/batch">GDrive</a> | UTB |</strong></li>
+			<li><strong>Single Ep :</strong> <a href="/low">MEGA</a></li></ul>
+			<em><strong>720p HEVC</strong></em>
+			<ul><li><strong>Single Ep :</strong> <a href="/selected">MEGA</a></li></ul>`,
+		paths: ["Season 1 / 480p / Epi 1-10 All [1.82GB]", "Season 1 / 480p / Single Ep",
+			"Season 1 / 720p HEVC / Single Ep"],
+	},
+])("resolves the selected download from $name", async ({ html, paths }) => {
+	const url = "https://fojik.site/selected";
+	const { request, requests } = fixture([
+		...flow(),
+		{
+			...qualityList,
+			body: `<main><div class="entry-content">${html}
+				<p><strong style="color: red; display: none !important">508MB HEVC 720p :
+					<a href="/hidden">GDS</a></strong></p>
+			</div></main>`,
+		},
+		{ status: 405, url, body: "" },
+	]);
+
+	const result = await resolveDownloadLinks(movieUrl, request, async (entries) => {
+		const listed = entries.flatMap(function withPath(entry): { path: string; download: ListedDownload }[] {
+			if (entry.kind === "download") return [{ path: entry.label, download: entry }];
+			return entry.entries.flatMap(withPath).map(({ path, download }) => ({
+				path: `${entry.label} / ${path}`,
+				download,
+			}));
+		});
+		expect(listed.map(({ path }) => path)).toEqual([...paths]);
+		expect(requests).toHaveLength(6);
+		return listed.at(-1)!.download;
+	});
+	expect(result.urls).toEqual([url]);
+	expect(requests.slice(6)).toEqual([[url, "POST", "clouddownload=", { Referer: url }]]);
 });
 
 test("rejects a non-link from the first download endpoint before asking for quality", async () => {

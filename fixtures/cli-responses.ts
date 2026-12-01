@@ -6,7 +6,9 @@ const responses = new Map([
 	["/third", `<script>${handler}</script>`],
 	["/new/l/api/m", "https://fojik.com/qualities"],
 	["/qualities", `<div class="entry-content">
+		<blockquote><p><b>Dual Audio [Hindi &amp; ENG]</b></p></blockquote>
 		<p><strong>720p</strong> <a href="/mirror-720">Mirror</a></p>
+		<blockquote><p><strong>English</strong></p></blockquote>
 		<p><strong>1080p</strong> <a href="/mirror-1080">Mirror</a></p>
 	</div>`],
 	["/mirror-1080", `<a class="btn" href="https://files.example/movie">R2 Download</a>

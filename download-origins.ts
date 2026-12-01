@@ -16,10 +16,13 @@ export function isDownloadUrl(url: URL) {
 	return !url.username && !url.password && downloadOrigins.includes(url.origin);
 }
 
+export function isFojikUrl(url: URL) {
+	return isDownloadUrl(url) && fojikOrigins.includes(url.origin);
+}
+
 export function parseMovieUrl(input: string) {
 	const url = URL.parse(input);
-	if (!url || !isDownloadUrl(url) || !fojikOrigins.includes(url.origin))
-		return null;
+	if (!url || !isFojikUrl(url)) return null;
 	if (!/^\/movies?\/[^/]+\/?$/.test(url.pathname)) return null;
 	url.hash = "";
 	return url;
