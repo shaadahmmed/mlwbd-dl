@@ -14,6 +14,30 @@ Use a movie page URL from `fojik.com` or `fojik.site` to resolve its first downl
 
 In a terminal, the CLI labels the first result **Main download link** and any others **Alternate download link**. When stdout is piped or redirected, it writes one plain URL per line. Prompts, progress, warnings, and errors go to stderr. Run `bun run script.ts --help` for usage.
 
+## Telegram local testing
+
+Set `TELEGRAM_BOT_TOKEN` and the comma-separated `TELEGRAM_ALLOWED_USER_IDS` in `.env`. Use a bot with an empty webhook configuration and run one poller per bot. The local runner keeps menus in memory and handles different chats concurrently.
+
+Set `TELEGRAM_ADMIN_USER_IDS` to the approved IDs that should manage access. If the initial allowlist contains one ID and the admin setting is omitted, that ID is the administrator.
+
+```sh
+bun run bot --check  # Check the token and webhook status
+bun run bot          # Start polling
+```
+
+1. In an approved private chat with the bot, send `/start`.
+2. Open **Latest Movies** or **Categories**, then tap a title to see its poster and Download listing. Use **Next**, **Previous**, and **Back** to navigate.
+3. Tap **Search by title** and send a movie or series name, or paste a Fojik Movie page URL to go directly to its Download listing.
+4. Pick a Listed download and use **Download** or **Copy link**. For longer URLs, **Copy link** opens the full URL in a copyable block.
+
+Administrators can open **Manage users** to add someone by Telegram ID or use **Validate user** to approve a pending request. **Approved users** lists current access and lets admins revoke it with confirmation. Grants and revocations are saved in `.telegram-users-<bot-id>.json`. Revocation also applies to non-admin IDs from `TELEGRAM_ALLOWED_USER_IDS`, and adding the ID again restores access. Manage administrator IDs in `.env`. Pending requests are kept in memory, so users can resend `/start` after a restart.
+
+Keep the terminal open while testing. Press `Ctrl+C` to stop. Menu buttons expire after 10 minutes and when the process exits.
+
+Keep `.telegram-inbox-<bot-id>.sqlite` in the working directory across restarts. It saves Telegram's position and resumes queued updates. If the process stops after starting an update, the user may have to repeat that action. This avoids sending a second reply when delivery of the first reply is uncertain.
+
+The [hosted deployment](docs/design/telegram-worker-validation.md) is pending upstream access from the intended host.
+
 ## Chrome
 
 1. Run `bun run build:chrome`.

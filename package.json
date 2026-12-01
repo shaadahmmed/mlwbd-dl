@@ -2,6 +2,7 @@
   "name": "mlwbd-dl",
   "private": true,
   "scripts": {
+    "bot": "bun --env-file=.env telegram/local.ts",
     "build:chrome": "bun run extention/build.ts",
     "build:firefox": "bun run extention/build.ts firefox"
   },

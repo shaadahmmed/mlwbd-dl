@@ -1,12 +1,28 @@
 # Fojik downloads
 
-This project resolves download options for Fojik movie pages.
+This project finds Fojik movie pages and resolves their download options.
 
 ## Language
 
 **Movie page**
 
 A Fojik title page for a movie or series. It can list multiple **Download options**.
+
+**Latest Movies**
+
+The Fojik homepage section listing recently added or updated **Movie pages**, including some series.
+
+**Category**
+
+A Fojik collection of **Movie pages** grouped by a label such as language, genre, or a curated list.
+
+**Title search**
+
+A lookup in the Fojik catalog by title that returns matching **Movie pages**.
+
+**Search result**
+
+A match in **Title search** for one **Movie page**, identified by its title and, when available, release year.
 
 **Download option**
 
