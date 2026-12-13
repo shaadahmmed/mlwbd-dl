@@ -8,32 +8,38 @@
 	</head>
 	<body>
 		<header class="header">
-			<img class="brand-icon" src="icons/icon-64.png" width="32" height="32" alt="">
 			<strong>Fojik <span>Downloads</span></strong>
 			<span id="site" class="site" hidden></span>
+			<a class="settings-link" href="settings.html" target="_blank" rel="noopener noreferrer">Settings</a>
 		</header>
-		<main id="view">
-			<form id="catalog-search" class="catalog-search" role="search" action="https://fojik.com/" method="get" target="_blank" rel="noopener noreferrer" hidden>
-				<input type="search" name="s" aria-label="Movie or series title" placeholder="Movie or series title" required pattern=".*\S.*">
-				<button class="action" type="submit">Search</button>
-			</form>
+		<main>
+			<section id="status" class="status" data-tone="loading" aria-labelledby="title">
+				<div class="status-header">
+					<div class="status-content" role="status" aria-atomic="true">
+						<h1 id="title" tabindex="-1">Checking this tab</h1>
+						<p id="description" hidden></p>
+					</div>
+					<button id="refresh-downloads" class="action secondary icon-button" type="button" title="Resolve again" aria-label="Resolve again" hidden>
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M20 10a8 8 0 1 0-1.3 7M20 4v6h-6"/>
+						</svg>
+					</button>
+				</div>
+				<button id="resolve-download" class="action" type="button" hidden>Resolve download</button>
+				<form id="catalog-search" class="catalog-search" role="search" action="https://fojik.com/" method="get" target="_blank" rel="noopener noreferrer" hidden>
+					<input type="search" name="s" aria-label="Movie or series title" placeholder="Movie or series title" required pattern=".*\S.*">
+					<button class="action" type="submit">Search</button>
+				</form>
+			</section>
+			<div id="downloads" class="downloads" role="group" aria-label="Available downloads" hidden></div>
+			<ul id="links" class="links" aria-label="Download links" hidden></ul>
+			<button id="back" class="action secondary" type="button" hidden>Back to downloads</button>
+			<a id="collection" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open collection page</a>
 			<details id="categories" class="categories" hidden>
 				<summary>Categories</summary>
 				<p id="categories-status" role="status" hidden></p>
 				<div id="category-links" class="category-links"></div>
 			</details>
-			<section id="status" class="status" data-tone="loading" aria-labelledby="title">
-				<div class="status-icon" aria-hidden="true"></div>
-				<div role="status" aria-atomic="true">
-					<h1 id="title" tabindex="-1">Checking this tab</h1>
-					<p id="description">Looking for a Fojik movie page.</p>
-				</div>
-			</section>
-			<a id="collection" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open collection page</a>
-			<div id="downloads" class="downloads" role="group" aria-label="Available downloads" hidden></div>
-			<ul id="links" class="links" aria-label="Download links" hidden></ul>
-			<button id="back" class="action secondary" type="button" hidden>Back to downloads</button>
-			<button id="resolve-download" class="action" type="button" hidden>Resolve download</button>
 			<a id="open-fojik" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open Fojik</a>
 		</main>
 		<template id="copy-icons">

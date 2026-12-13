@@ -20,13 +20,13 @@ for browser in chrome firefox; do
   (
     cd "dist/$browser"
     zip -q -X -MM "$staging/fojik-downloads-$version-$browser.zip" \
-      manifest.json popup.{js,html,css} background.js THIRD-PARTY-NOTICES.txt icons/icon-{16,32,48,64,128}.png
+      manifest.json popup.{js,html,css} settings.{js,html} background.js THIRD-PARTY-NOTICES.txt icons/icon-{16,32,48,64,128}.png
   )
 done
 
 zip -q -X -MM "$staging/fojik-downloads-$version-firefox-source.zip" \
   README.md PRIVACY.md docs/extension-release.md package.json bun.lock tsconfig.json \
-  catalog.ts download-{listing,origins,resolution}.ts extension/*.ts extension/popup.{html,css} \
+  catalog.ts download-{listing,origins,resolution}.ts extension/*.ts extension/popup.{html,css} extension/settings.html \
   extension/package.sh extension/boolbase-LICENSE assets/icon.svg assets/icons/icon-{16,32,48,64,128}.png
 
 for archive in "$staging/"*.zip; do

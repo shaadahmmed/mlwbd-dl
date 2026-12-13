@@ -6,6 +6,7 @@ if (browser !== "chrome" && browser !== "firefox") {
 	throw new Error(`Unsupported browser: ${browser}`);
 }
 const outdir = `dist/${browser}`;
+const connectOrigins = browser === "chrome" ? [...downloadOrigins, "https://api.github.com"] : downloadOrigins;
 const icons = {
 	16: "icons/icon-16.png",
 	32: "icons/icon-32.png",
@@ -18,16 +19,17 @@ const manifest = {
 	name: "Fojik downloads",
 	version,
 	description: "Find available download links for the Fojik movie or series page in your current tab.",
-	permissions: ["activeTab", "alarms", "declarativeNetRequestWithHostAccess", "storage"],
+	permissions: ["activeTab", "alarms", "declarativeNetRequestWithHostAccess", "scripting", "storage"],
 	host_permissions: downloadOrigins.map((origin) => `${origin}/*`),
 	content_security_policy: {
-		extension_pages: `script-src 'self'; object-src 'self'; connect-src ${downloadOrigins.join(" ")};`,
+		extension_pages: `script-src 'self'; object-src 'self'; connect-src ${connectOrigins.join(" ")};`,
 	},
 	icons,
 	action: {
 		default_popup: "popup.html",
 		default_icon: { 16: icons[16], 32: icons[32] },
 	},
+	options_ui: { page: "settings.html", open_in_tab: true },
 	...(browser === "firefox" ? {
 		background: { scripts: ["background.js"] },
 		browser_specific_settings: {
@@ -44,7 +46,7 @@ const manifest = {
 };
 
 const { metafile } = await Bun.build({
-	entrypoints: ["extension/popup.ts", "extension/background.ts"],
+	entrypoints: ["extension/popup.ts", "extension/background.ts", "extension/settings.ts"],
 	target: "browser",
 	outdir,
 	metafile: true,
@@ -71,7 +73,7 @@ const notices = await Promise.all([...dependencies].sort().map(async (path) => {
 await Promise.all([
 	Bun.write(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`),
 	Bun.write(`${outdir}/THIRD-PARTY-NOTICES.txt`, `${notices.join("\n\n---\n\n")}\n`),
-	Bun.write(`${outdir}/popup.html`, Bun.file("extension/popup.html")),
+	...["popup.html", "settings.html"].map((path) => Bun.write(`${outdir}/${path}`, Bun.file(`extension/${path}`))),
 	Bun.write(`${outdir}/popup.css`, Bun.file("extension/popup.css")),
 	...Object.values(icons).map((path) => Bun.write(`${outdir}/${path}`, Bun.file(`assets/${path}`))),
 ]);

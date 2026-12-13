@@ -1,6 +1,8 @@
 # Fojik downloads extension privacy policy
 
-The extension reads the active tab URL when you open its popup to determine whether the page is a supported Fojik movie or series page.
+The extension checks tab URLs on its supported sites to detect Fojik movie and series pages, update the toolbar badge, and open the popup on a detected page. The popup can display the detected tab's title. When you expand Categories, the extension reads the category links from the open Fojik page. These checks run locally in your browser.
+
+On Chromium, selecting Check for updates in Settings requests public release metadata from GitHub. The extension compares the release with the installed version locally.
 
 When you ask the extension to resolve downloads or choose a download option, it sends requests to Fojik and its supported download providers. Those requests use page URLs, form values, verification tokens, request headers, and any applicable cookies the browser includes for the destination. The sites receive those requests to return the download listing and links. When you open a result, your browser connects to that link's destination. The destination sites handle those requests under their own privacy policies.
 

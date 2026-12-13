@@ -45,10 +45,14 @@ export function readMovieDetails(html: string, url: string) {
 export async function readCatalog(request: DownloadRequest, kind: CatalogKind, url = home) {
 	const page = await request(url, "GET");
 	if (page.status < 200 || page.status >= 300) throw new CatalogError("HTTP " + page.status);
-	const source = URL.parse(page.url);
+	return parseCatalog(page.body, kind, page.url);
+}
+
+export function parseCatalog(html: string, kind: CatalogKind, url: string) {
+	const source = URL.parse(url);
 	if (!source || !isFojikUrl(source)) throw new CatalogError("unexpected response origin");
 
-	const $ = load(page.body);
+	const $ = load(html);
 	const entries: CatalogEntry[] = [];
 	const seen = new Set<string>();
 	const selectors = {
@@ -61,8 +65,9 @@ export async function readCatalog(request: DownloadRequest, kind: CatalogKind, u
 		? $("h2.widget-title").filter((_, heading) => $(heading).text().trim() === "Categories")
 			.closest("aside").find(selectors.categories)
 		: $(selectors[kind]);
+	const anchors = kind === "categories" && !scope.length ? $("nav a[href]") : scope;
 
-	for (const anchor of scope) {
+	for (const anchor of anchors) {
 		const node = $(anchor);
 		const href = URL.parse(node.attr("href")!, source);
 		if (!href || !isFojikUrl(href)) continue;

@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
 
-import { readCatalog } from "../catalog";
+import { parseCatalog } from "../catalog";
 import { isFojikUrl, parseMovieUrl } from "../download-origins";
 import type { DownloadEntry, ListedDownload } from "../download-listing";
 import { resolveDownloadListing, resolveListedDownload, type DownloadLinks } from "../download-resolution";
@@ -8,12 +8,12 @@ import { browserApi } from "./browser-api";
 import { cacheDownloadListing, readDownloadCache, updateDownloadCache, type DownloadCache } from "./download-cache";
 import { request } from "./request";
 
-const view = document.querySelector<HTMLElement>("#view")!;
 const status = document.querySelector<HTMLElement>("#status")!;
 const title = document.querySelector<HTMLHeadingElement>("#title")!;
 const description = document.querySelector<HTMLParagraphElement>("#description")!;
 const site = document.querySelector<HTMLSpanElement>("#site")!;
 const button = document.querySelector<HTMLButtonElement>("#resolve-download")!;
+const refresh = document.querySelector<HTMLButtonElement>("#refresh-downloads")!;
 const search = document.querySelector<HTMLFormElement>("#catalog-search")!;
 const openFojik = document.querySelector<HTMLAnchorElement>("#open-fojik")!;
 const categories = document.querySelector<HTMLDetailsElement>("#categories")!;
@@ -24,65 +24,34 @@ const collection = document.querySelector<HTMLAnchorElement>("#collection")!;
 const back = document.querySelector<HTMLButtonElement>("#back")!;
 const links = document.querySelector<HTMLUListElement>("#links")!;
 const copyIcons = document.querySelector<HTMLTemplateElement>("#copy-icons")!;
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-function animatePress(control: HTMLElement) {
-	if (reducedMotion.matches) return;
-	for (const animation of control.getAnimations()) {
-		if (animation.id === "press") animation.cancel();
-	}
-	return control.animate(
-		[{ scale: "0.96" }, { scale: "1.025", offset: 0.5 }, { scale: "0.99", offset: 0.78 }, { scale: "1" }],
-		{ id: "press", duration: 200, easing: "ease-out" },
-	);
-}
-
-let pressing = false;
-function onPress(control: HTMLButtonElement, action: () => void | Promise<void>) {
+let busy = false;
+function onAction(control: HTMLButtonElement, action: () => Promise<void>) {
 	control.onclick = async () => {
-		if (pressing) return;
-		pressing = true;
+		if (busy) return;
+		busy = true;
 		try {
-			await animatePress(control)?.finished;
 			await action();
 		} finally {
-			pressing = false;
+			busy = false;
 		}
 	};
 }
 
-view.addEventListener("click", (event) => {
-	if (!(event.target instanceof Element)) return;
-	const control = event.target.closest<HTMLElement>("a.action, .link-actions a, .copy-link, summary");
-	if (control) animatePress(control);
-});
-
-function showStatus(tone: string, heading: string, detail: string) {
+function showStatus(tone: string, heading: string, detail = "") {
 	status.dataset.tone = tone;
 	title.textContent = heading;
 	description.textContent = detail;
-	for (const animation of view.getAnimations()) animation.cancel();
-	if (!reducedMotion.matches) {
-		view.animate(
-			[{ opacity: 0.5, transform: "translateY(5px)" }, { opacity: 1, transform: "translateY(0)" }],
-			{ duration: 220, easing: "ease-out" },
-		);
-	}
+	description.hidden = !detail;
 }
 
-function showResolveAgain() {
-	button.textContent = "Resolve again";
-	button.classList.add("secondary");
-	button.hidden = false;
-}
-
-function showPicker(focus = picker.querySelector<HTMLElement>("summary, button")) {
+function showPicker(focus = picker.querySelector<HTMLElement>("button")) {
 	links.hidden = true;
 	links.replaceChildren();
 	back.hidden = true;
 	collection.hidden = false;
 	picker.hidden = false;
-	showResolveAgain();
+	refresh.hidden = false;
 	showStatus("selection", "Choose a download", "Select an item to find its links.");
 	focus?.focus();
 }
@@ -101,31 +70,49 @@ function renderListing(tabId: number, cache: DownloadCache) {
 				const index = options.length;
 				const option = document.createElement("button");
 				option.type = "button";
+				option.className = "download-option";
 				option.textContent = item.label;
 				option.setAttribute("aria-label", labels.join(" › "));
-				onPress(option, () => showDownload(tabId, cache, index, item, option));
+				onAction(option, () => showDownload(tabId, cache, index, item, option));
 				options.push(option);
 				parent.append(option);
 			} else {
 				const index = groupIndex++;
-				const group = document.createElement("details");
-				group.open = cache.expandedGroups
-					? expanded.has(index)
-					: !path.length && item.kind === "version" && items.length === 1;
-				if (group.open) expanded.add(index);
-				group.addEventListener("toggle", () => {
-					if (group.open === expanded.has(index)) return;
-					if (group.open) expanded.add(index);
+				const group = document.createElement("div");
+				group.className = "download-accordion";
+				const heading = document.createElement(`h${Math.min(path.length + 2, 6)}`);
+				heading.className = "accordion-heading";
+				const trigger = document.createElement("button");
+				trigger.type = "button";
+				trigger.className = "accordion-trigger";
+				trigger.textContent = item.label;
+				const panel = document.createElement("div");
+				panel.className = "accordion-panel";
+				panel.id = `download-group-${index}`;
+				trigger.setAttribute("aria-controls", panel.id);
+				const content = document.createElement("div");
+				content.className = "accordion-content";
+				const children = document.createElement("div");
+				children.className = "download-group";
+				function setExpanded(open: boolean) {
+					trigger.setAttribute("aria-expanded", String(open));
+					panel.inert = !open;
+					if (open) expanded.add(index);
 					else expanded.delete(index);
+				}
+				setExpanded(cache.expandedGroups
+					? expanded.has(index)
+					: !path.length && item.kind === "version" && items.length === 1);
+				trigger.addEventListener("click", () => {
+					setExpanded(!expanded.has(index));
 					const expandedGroups = [...expanded];
 					void updateDownloadCache(tabId, cache, (current) => { current.expandedGroups = expandedGroups; });
 				});
-				const summary = document.createElement("summary");
-				summary.textContent = item.label;
-				const children = document.createElement("div");
-				children.className = "download-group";
 				renderEntries(children, item.entries, labels);
-				group.append(summary, children);
+				content.append(children);
+				panel.append(content);
+				heading.append(trigger);
+				group.append(heading, panel);
 				parent.append(group);
 			}
 		}
@@ -209,20 +196,20 @@ function showError(error: unknown) {
 }
 
 function showBack(tabId: number, cache: DownloadCache, option: HTMLButtonElement) {
-	onPress(back, async () => {
+	onAction(back, async () => {
 		if (cache.expiresAt <= Date.now()) {
 			await loadListing(tabId, cache.movieUrl);
 			return;
 		}
 		back.disabled = true;
-		button.disabled = true;
+		refresh.disabled = true;
 		await updateDownloadCache(tabId, cache, (current) => { delete current.selectedIndex; });
 		back.disabled = false;
-		button.disabled = false;
+		refresh.disabled = false;
 		showPicker(option);
 	});
 	back.hidden = false;
-	showResolveAgain();
+	refresh.hidden = false;
 	(links.querySelector<HTMLElement>(".link-actions a, button") ?? back).focus();
 }
 
@@ -238,7 +225,7 @@ async function showDownload(tabId: number, cache: DownloadCache, index: number, 
 		await loadListing(tabId, cache.movieUrl);
 		return;
 	}
-	button.hidden = true;
+	refresh.hidden = true;
 	picker.hidden = true;
 	collection.hidden = true;
 	const selection = option.getAttribute("aria-label") ?? selected.label;
@@ -264,6 +251,7 @@ async function showDownload(tabId: number, cache: DownloadCache, index: number, 
 
 async function loadListing(tabId: number, movieUrl: string) {
 	button.hidden = true;
+	refresh.hidden = true;
 	picker.hidden = true;
 	collection.hidden = true;
 	back.hidden = true;
@@ -286,12 +274,11 @@ async function loadListing(tabId: number, movieUrl: string) {
 		showError(error);
 	}
 	button.textContent = "Try again";
-	button.classList.remove("secondary");
 	button.hidden = false;
 	(collection.hidden ? button : collection).focus();
 }
 
-function showCategories(home: string) {
+function showCategories(tabId: number, pageUrl: string) {
 	categories.hidden = false;
 	let loading = false;
 	categories.addEventListener("toggle", async () => {
@@ -300,17 +287,35 @@ function showCategories(home: string) {
 		categoriesStatus.textContent = "Loading categories…";
 		categoriesStatus.hidden = false;
 		try {
-			const { entries } = await readCatalog(request, "categories", home);
+			const [snapshot] = await browserApi.scripting.executeScript({
+				target: { tabId },
+				args: [pageUrl],
+				func: (expectedUrl: string) => {
+					if (location.href !== expectedUrl) return;
+					return Array.from(document.querySelectorAll("aside:has(.widget_categories), nav"), (section) => section.outerHTML).join("");
+				},
+			});
+			if (typeof snapshot?.result !== "string") throw new Error("The Fojik page changed before the categories could be read.");
+			const { entries } = parseCatalog(snapshot.result, "categories", pageUrl);
 			for (const entry of entries) {
 				const link = document.createElement("a");
 				link.textContent = entry.label;
 				link.href = entry.url;
-				link.target = "_blank";
-				link.rel = "noopener noreferrer";
+				link.addEventListener("click", async (event) => {
+					event.preventDefault();
+					try {
+						await browserApi.tabs.update(tabId, { url: entry.url });
+						window.close();
+					} catch (error) {
+						console.error(error);
+						categoriesStatus.textContent = "Couldn’t open this category. Try again.";
+						categoriesStatus.hidden = false;
+					}
+				});
 				categoryLinks.append(link);
 			}
 			categoriesStatus.hidden = entries.length > 0;
-			categoriesStatus.textContent = entries.length ? "" : "No categories found.";
+			categoriesStatus.textContent = entries.length ? "" : "No category links found on this page.";
 		} catch (error) {
 			console.error(error);
 			categoriesStatus.textContent = "Couldn’t load categories. Reopen Categories to retry.";
@@ -321,31 +326,34 @@ function showCategories(home: string) {
 }
 
 const [tab] = await browserApi.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+const tabId = tab?.id;
 const tabUrl = URL.parse(tab?.url ?? "");
 const fojikUrl = tabUrl && isFojikUrl(tabUrl) ? tabUrl : null;
+const homeUrl = fojikUrl?.pathname === "/" && !fojikUrl.searchParams.has("s") ? fojikUrl : null;
 const movieUrl = parseMovieUrl(tab?.url ?? "");
 if (fojikUrl) {
 	site.textContent = fojikUrl.hostname;
 	site.hidden = false;
-	search.action = fojikUrl.origin + "/";
-}
-if (fojikUrl?.pathname === "/" && !fojikUrl.searchParams.has("s")) {
-	showCategories(search.action);
+	if (!movieUrl && tabId !== undefined) showCategories(tabId, fojikUrl.href);
+	if (homeUrl) {
+		search.action = homeUrl.origin + "/";
+		search.hidden = false;
+	}
 } else {
+	search.hidden = false;
 	openFojik.href = search.action;
 	openFojik.hidden = false;
 }
-search.hidden = false;
-const tabId = tab?.id;
 if (movieUrl && tabId !== undefined) {
 	const cached = await readDownloadCache(tabId, movieUrl.href).catch(console.error);
-	onPress(button, () => loadListing(tabId, movieUrl.href));
+	onAction(button, () => loadListing(tabId, movieUrl.href));
+	onAction(refresh, () => loadListing(tabId, movieUrl.href));
 	if (cached) {
 		renderListing(tabId, cached);
 	} else {
-		showStatus("ready", "Movie page detected", "Find the available downloads on this page.");
+		showStatus("ready", tab?.title?.trim() || "Movie page detected");
 		button.hidden = false;
 	}
 } else {
-	status.hidden = true;
+	showStatus("catalog", search.hidden ? "Open a movie or series" : "Find a movie or series");
 }
