@@ -18,13 +18,15 @@ function isNewerVersion(latest: string, installed: string) {
 if (browser_specific_settings?.gecko) {
 	document.querySelector<HTMLElement>("#firefox-updates")!.hidden = false;
 } else {
-	document.querySelector<HTMLElement>("#github-updates")!.hidden = false;
+	const updates = document.querySelector<HTMLElement>("#github-updates")!;
+	updates.hidden = false;
 	const check = document.querySelector<HTMLButtonElement>("#check-update")!;
 	const status = document.querySelector<HTMLElement>("#update-status")!;
 	const update = document.querySelector<HTMLAnchorElement>("#update")!;
 	const instructions = document.querySelector<HTMLElement>("#update-instructions")!;
 	check.addEventListener("click", async () => {
 		check.disabled = true;
+		updates.ariaBusy = "true";
 		update.hidden = true;
 		instructions.hidden = true;
 		status.textContent = "Checking GitHub…";
@@ -61,6 +63,7 @@ if (browser_specific_settings?.gecko) {
 			status.textContent = "Couldn’t check for updates. Try again.";
 		} finally {
 			check.disabled = false;
+			updates.ariaBusy = "false";
 		}
 	});
 }

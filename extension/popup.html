@@ -7,50 +7,130 @@
 		<link rel="stylesheet" href="popup.css">
 	</head>
 	<body>
+		<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+			<symbol id="download" viewBox="0 0 24 24">
+				<path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+			</symbol>
+			<symbol id="external" viewBox="0 0 24 24">
+				<path d="M7 17 17 7M7 7h10v10"/>
+			</symbol>
+		</svg>
 		<header class="header">
+			<img src="icons/icon-64.png" width="30" height="30" alt="">
 			<strong>Fojik <span>Downloads</span></strong>
-			<span id="site" class="site" hidden></span>
-			<a class="settings-link" href="settings.html" target="_blank" rel="noopener noreferrer">Settings</a>
+			<span id="site" hidden></span>
+			<a class="icon-button" href="settings.html" target="_blank" rel="noopener noreferrer" title="Settings" aria-label="Settings">
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="m9.5 3 .6-1h3.8l.8 2.3 2 .9 2.3-1 2.7 2.7-1 2.3.8 2 1 .4v1.8l-1 .4-.8 2 1 2.3-2.7 2.7-2.3-1-2 .8-.8 2.4h-3.8l-.8-2.4-2-.8-2.3 1-2.7-2.7 1-2.3-.8-2-1-.4v-1.8l1-.4.8-2-1-2.3L5 4.2l2.3 1 2-.9Z" transform="translate(1.2 .8) scale(.9)"/>
+					<circle cx="12" cy="12" r="3.3"/>
+				</svg>
+			</a>
 		</header>
 		<main>
-			<section id="status" class="status" data-tone="loading" aria-labelledby="title">
-				<div class="status-header">
-					<div class="status-content" role="status" aria-atomic="true">
-						<h1 id="title" tabindex="-1">Checking this tab</h1>
-						<p id="description" hidden></p>
+			<div id="intro" class="intro" aria-busy="true">
+				<div>
+					<h1 id="title">Checking this tab…</h1>
+					<p id="hint" hidden>Open a title on Fojik to see its downloads.</p>
+				</div>
+				<svg class="cinema" viewBox="0 0 160 112" fill="none" aria-hidden="true">
+					<defs>
+						<linearGradient id="film" x2=".8" y2="1">
+							<stop stop-color="#eee2ff"/><stop offset=".45" stop-color="#b794fe"/><stop offset="1" stop-color="#7751d1"/>
+						</linearGradient>
+						<linearGradient id="frame" x2="1" y2="1">
+							<stop stop-color="#382460"/><stop offset="1" stop-color="#6f49b7"/>
+						</linearGradient>
+						<path id="spark" d="M0-7Q.8-.8 6 0Q.8.8 0 7Q-.8.8-6 0Q-.8-.8 0-7"/>
+					</defs>
+					<g transform="rotate(13 94 56)">
+						<rect x="57" y="25" width="82" height="64" rx="10" fill="#472b80" stroke="#8962ce"/>
+						<path d="M63 32h71m-71 50h71" stroke="#251940" stroke-width="5" stroke-dasharray="6 4"/>
+					</g>
+					<g transform="rotate(-13 82 55)">
+						<rect x="37" y="23" width="88" height="67" rx="10" fill="#523399"/>
+						<rect x="37" y="20" width="88" height="67" rx="10" fill="url(#film)" stroke="#dfcaff"/>
+						<path d="M43 27h76m-76 53h76" stroke="#342156" stroke-width="5" stroke-dasharray="6 4"/>
+						<rect x="42" y="33" width="78" height="41" rx="4" fill="url(#frame)"/>
+						<path d="M74 44q0-2 2-1l17 9q2 1.5 0 3l-17 9q-2 1-2-1Z" fill="#f6f1ff"/>
+					</g>
+					<use href="#spark" x="24" y="24" fill="#d7c0ff"/>
+					<use href="#spark" x="135" y="17" fill="#9670ee"/>
+					<use href="#spark" x="129" y="91" fill="#ffe3a3"/>
+					<circle cx="19" cy="77" r="2" fill="#865ac8"/>
+					<circle cx="55" cy="13" r="1.5" fill="#ffe3a3"/>
+				</svg>
+			</div>
+			<div id="catalog" hidden>
+				<form id="catalog-search" role="search" action="https://fojik.com/" method="get" target="_blank" rel="noopener noreferrer" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+					<input type="search" name="s" aria-label="Movie or series title" placeholder="Movie or series title" required pattern=".*\S.*">
+					<button class="primary" type="submit">Search</button>
+				</form>
+				<details id="categories" hidden>
+					<summary>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+						Categories
+					</summary>
+					<p id="categories-status" role="status" hidden></p>
+					<div id="category-links"></div>
+				</details>
+				<a id="open-fojik" class="secondary" target="_blank" rel="noopener noreferrer" hidden>
+					Open Fojik <svg aria-hidden="true"><use href="#external"/></svg>
+				</a>
+			</div>
+			<div id="activity" hidden>
+				<div class="progress">
+					<span id="step" role="status"></span>
+					<div class="track" aria-hidden="true"><i></i><i></i><i></i></div>
+				</div>
+				<button id="cancel" class="secondary" type="button">Cancel</button>
+			</div>
+			<div id="content" hidden>
+				<div id="message" hidden>
+					<div role="status" aria-atomic="true">
+						<h2 id="heading"></h2>
+						<p id="detail" hidden></p>
 					</div>
-					<button id="refresh-downloads" class="action secondary icon-button" type="button" title="Resolve again" aria-label="Resolve again" hidden>
-						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<path d="M20 10a8 8 0 1 0-1.3 7M20 4v6h-6"/>
-						</svg>
+					<button id="refresh-downloads" class="icon-button" type="button" title="Resolve again" aria-label="Resolve again" hidden>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1.3 7M20 4v6h-6"/></svg>
 					</button>
 				</div>
-				<button id="resolve-download" class="action" type="button" hidden>Resolve download</button>
-				<form id="catalog-search" class="catalog-search" role="search" action="https://fojik.com/" method="get" target="_blank" rel="noopener noreferrer" hidden>
-					<input type="search" name="s" aria-label="Movie or series title" placeholder="Movie or series title" required pattern=".*\S.*">
-					<button class="action" type="submit">Search</button>
-				</form>
-			</section>
-			<div id="downloads" class="downloads" role="group" aria-label="Available downloads" hidden></div>
-			<ul id="links" class="links" aria-label="Download links" hidden></ul>
-			<button id="back" class="action secondary" type="button" hidden>Back to downloads</button>
-			<a id="collection" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open collection page</a>
-			<details id="categories" class="categories" hidden>
-				<summary>Categories</summary>
-				<p id="categories-status" role="status" hidden></p>
-				<div id="category-links" class="category-links"></div>
-			</details>
-			<a id="open-fojik" class="action secondary" target="_blank" rel="noopener noreferrer" hidden>Open Fojik</a>
+				<div id="downloads" role="group" aria-label="Available downloads" hidden></div>
+				<ul id="links" aria-label="Download links" hidden></ul>
+				<a id="collection" class="secondary" target="_blank" rel="noopener noreferrer" hidden>
+					<span>Open collection page</span> <svg aria-hidden="true"><use href="#external"/></svg>
+				</a>
+				<button id="resolve-download" class="primary" type="button">
+					<svg aria-hidden="true"><use href="#download"/></svg>
+					<span>Resolve download</span>
+				</button>
+				<button id="back" class="secondary" type="button" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+					Back to downloads
+				</button>
+			</div>
 		</main>
-		<template id="copy-icons">
-			<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-				<g data-icon="copy">
-					<rect x="8" y="8" width="12" height="12" rx="2"/>
-					<path d="M6 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-				</g>
-				<path data-icon="copied" d="m5 12 4 4L19 6"/>
-				<path data-icon="error" d="m6 6 12 12M18 6 6 18"/>
-			</svg>
+		<template id="link-row">
+			<li>
+				<div>
+					<strong></strong>
+					<span role="status"></span>
+				</div>
+				<a target="_blank" rel="noopener noreferrer" download>
+					<svg aria-hidden="true"><use href="#download"/></svg>
+					Download
+				</a>
+				<button class="copy-link" type="button" title="Copy link">
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<g data-icon="copy">
+							<rect x="8" y="8" width="12" height="12" rx="2"/>
+							<path d="M6 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+						</g>
+						<path data-icon="copied" d="m5 12 4 4L19 6"/>
+						<path data-icon="error" d="m6 6 12 12M18 6 6 18"/>
+					</svg>
+				</button>
+			</li>
 		</template>
 		<script src="popup.js" type="module"></script>
 	</body>

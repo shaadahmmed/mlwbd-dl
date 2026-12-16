@@ -75,6 +75,7 @@ test.each([
 ])("$name for the chosen GDS quality", async ({ buttons, result }) => {
 	const finalUrl = "https://boabd.com/file/fixture?token=file-token";
 	const logs: string[] = [];
+	const steps: string[] = [];
 	const { request, requests } = fixture([
 		...flow(), qualityList,
 		{
@@ -137,9 +138,20 @@ test.each([
 		if (selected.kind !== "download") throw new Error("Expected a download");
 		expect(selected.links.map(({ provider }) => provider)).toEqual(["Mirror", "GDS Link"]);
 		return selected;
-	}, (line) => logs.push(line));
+	}, (line, step) => {
+		logs.push(line);
+		if (step) {
+			expect(requests).toHaveLength(steps.length);
+			steps.push(step);
+		}
+	});
 
 	expect(resolved).toEqual(result);
+	expect(steps).toEqual([
+		"Movie page", "Download option", "Intermediate form", "Verification form", "Download endpoint",
+		"Download listing", "GDS link", "GDS verification form", "GDS confirmation form",
+		"GDS download endpoint", "R2 download page",
+	]);
 	expect(requests.slice(5)).toEqual([
 		["https://fojik.site/result?one=two", "GET"],
 		["https://en.technews24.site/go2.php?file=1", "GET"],

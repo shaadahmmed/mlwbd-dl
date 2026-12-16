@@ -8,22 +8,23 @@
 	</head>
 	<body class="settings-page">
 		<header class="header">
+			<img src="icons/icon-64.png" width="30" height="30" alt="">
 			<strong>Fojik <span>Downloads</span></strong>
 		</header>
 		<main>
 			<h1>Settings</h1>
-			<section class="status" aria-labelledby="updates-title">
+			<section class="update-card" aria-labelledby="updates-title">
 				<div>
 					<h2 id="updates-title">Updates</h2>
 					<p>Installed version <span id="installed-version"></span></p>
 				</div>
 				<p id="firefox-updates" hidden>Firefox manages automatic updates for add-ons installed from Mozilla Add-ons.</p>
 				<div id="github-updates" hidden>
-					<p id="update-status" role="status"></p>
 					<div class="update-actions">
-						<button id="check-update" class="action secondary" type="button">Check for updates</button>
-						<a id="update" class="action" target="_blank" rel="noopener noreferrer" hidden>Update</a>
+						<button id="check-update" class="secondary" type="button">Check for updates</button>
+						<a id="update" class="primary" target="_blank" rel="noopener noreferrer" hidden>Update</a>
 					</div>
+					<p id="update-status" role="status"></p>
 					<p id="update-instructions" hidden>Extract the Chrome ZIP into your existing extension folder, then select Reload on the browser’s extensions page.</p>
 				</div>
 			</section>

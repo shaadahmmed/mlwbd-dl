@@ -24,7 +24,8 @@ The GitHub ZIP is unsigned, so Firefox removes the add-on when you restart the b
 ### Use the browser extension
 
 1. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
-2. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
+2. The popup shows the current step while it looks for downloads or links. **Cancel** stops the request and returns you to the previous view. If a file fails to resolve, **Try again** retries that file.
+3. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
 
 Use **Search** from the Fojik homepage or from a tab outside Fojik. **Open Fojik** appears on tabs outside Fojik. On Fojik pages other than movie pages, **Categories** lists category links from the current page. Selecting one opens it in the same tab.
 

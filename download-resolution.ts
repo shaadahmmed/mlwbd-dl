@@ -13,7 +13,11 @@ export type DownloadLinks = { urls: readonly string[]; warning?: string };
 type QualityPageFallback = { qualityPageUrl: string; warning: string; diagnostic: string };
 
 type DownloadResponse = Awaited<ReturnType<DownloadRequest>>;
-type DownloadLog = (message: string) => void;
+export type DownloadStep =
+	| "Movie page" | "Download option" | "Intermediate form" | "Verification form" | "Download endpoint"
+	| "Download listing" | "Download listing section"
+	| "GDS link" | "GDS verification form" | "GDS confirmation form" | "GDS download endpoint" | "R2 download page";
+type DownloadLog = (message: string, requestStep?: DownloadStep) => void;
 type DownloadContext = { request: DownloadRequest; log?: DownloadLog };
 
 export class DownloadResolutionError extends Error {
@@ -283,7 +287,7 @@ function readLink(body: string, step: string, log?: DownloadLog) {
 
 async function send(
 	{ request, log }: DownloadContext,
-	step: string,
+	step: DownloadStep,
 	args: Parameters<DownloadRequest>,
 	{ logFullRequest = false } = {},
 ) {
@@ -297,7 +301,7 @@ async function send(
 	const requestUrl = logFullRequest
 		? destination
 		: `${url.origin}${url.pathname}`;
-	log?.(`${step}: ${method} ${requestUrl}`);
+	log?.(`${step}: ${method} ${requestUrl}`, step);
 	if (log && headers) {
 		const loggedHeaders = { ...headers };
 		if (headers.Referer) {
@@ -325,7 +329,7 @@ async function send(
 
 async function readPage(
 	context: DownloadContext,
-	step: string,
+	step: DownloadStep,
 	...args: Parameters<DownloadRequest>
 ) {
 	const response = await send(context, step, args);
@@ -338,7 +342,7 @@ async function readPage(
 function submitForm(
 	context: DownloadContext,
 	page: DownloadResponse,
-	step: string,
+	step: DownloadStep,
 	selector: string,
 	{
 		inputs = "input[name]",

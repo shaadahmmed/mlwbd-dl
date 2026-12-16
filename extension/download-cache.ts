@@ -26,10 +26,11 @@ export async function readDownloadCache(tabId: number, movieUrl: string) {
 	if (cache?.movieUrl === movieUrl && cache.expiresAt > Date.now()) return cache;
 }
 
-export async function cacheDownloadListing(tabId: number, movieUrl: string, listing: Listing) {
+export function cacheDownloadListing(tabId: number, movieUrl: string, listing: Listing) {
 	const key = cachePrefix + tabId;
 	const cache: DownloadCache = { movieUrl, listing, expiresAt: Date.now() + cacheLifetime, results: {} };
-	await navigator.locks.request(key, async () => {
+	// Queue storage writes in order without delaying the popup.
+	void navigator.locks.request(key, async () => {
 		await browserApi.tabs.get(tabId);
 		await browserApi.alarms.create(key, { when: cache.expiresAt });
 		await browserApi.storage.session.set({ [key]: cache });
@@ -37,13 +38,13 @@ export async function cacheDownloadListing(tabId: number, movieUrl: string, list
 	return cache;
 }
 
-export async function updateDownloadCache(
+export function updateDownloadCache(
 	tabId: number,
 	cache: DownloadCache,
 	update: (current: DownloadCache) => void,
 ) {
 	const key = cachePrefix + tabId;
-	await navigator.locks.request(key, async () => {
+	void navigator.locks.request(key, async () => {
 		const current = await readDownloadCache(tabId, cache.movieUrl);
 		if (current?.expiresAt !== cache.expiresAt) return;
 		update(current);

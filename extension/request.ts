@@ -6,8 +6,8 @@ import { browserApi } from "./browser-api";
 const headerRuleId = 1;
 const extensionHost = new URL(browserApi.runtime.getURL("")).hostname;
 
-export const request: DownloadRequest = (url, method, body, requestHeaders) =>
-	navigator.locks.request("download-request", async () => {
+export function createRequest(signal: AbortSignal): DownloadRequest {
+	return (url, method, body, requestHeaders) => navigator.locks.request("download-request", { signal }, async () => {
 		const headers = new Headers(requestHeaders);
 		if (body !== undefined && !headers.has("Content-Type")) {
 			headers.set("Content-Type", "application/x-www-form-urlencoded");
@@ -41,10 +41,11 @@ export const request: DownloadRequest = (url, method, body, requestHeaders) =>
 				body,
 				headers,
 				credentials: "include",
-				signal: AbortSignal.timeout(15_000),
+				signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
 			});
 			return { status: response.status, url: response.url, body: await response.text() };
 		} finally {
 			if (rewrittenHeaders.length) await rules.updateSessionRules({ removeRuleIds });
 		}
 	});
+}
