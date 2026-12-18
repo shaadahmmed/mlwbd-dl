@@ -6,30 +6,27 @@ Find download links for Fojik movie and series pages with the browser extension,
 
 ## For installers
 
-Download the ZIP for your browser from **Assets**. [Latest GitHub release](https://github.com/shaadahmmed/mlwbd-dl/releases/latest)
+### Firefox
+
+Open [MLWBD Downloader on Mozilla Add-ons](https://addons.mozilla.org/en-US/firefox/addon/mlwbd-downloader/) and select **Add to Firefox**. Firefox updates the extension automatically.
+
+Requires Firefox 140 or newer on desktop or Firefox 142 or newer on Android.
 
 ### Chrome
 
-1. Extract the ZIP ending in `-chrome.zip`.
+1. Under **Assets** in the [latest GitHub release](https://github.com/shaadahmmed/mlwbd-dl/releases/latest), download the file ending in `-chrome.zip` and extract it.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder containing `manifest.json`.
 
-### Firefox
-
-1. In Firefox 140 or newer, open `about:debugging#/runtime/this-firefox`.
-2. Click **Load Temporary Add-on** and select the ZIP ending in `-firefox.zip`.
-
-The GitHub ZIP is unsigned, so Firefox removes the add-on when you restart the browser. [Mozilla’s temporary installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/)
-
 ### Use the browser extension
 
-1. On a supported Fojik movie tab, open **Fojik downloads** and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
+1. On a supported Fojik movie tab, open the extension and select **Resolve download**. Expand a group and choose a download, or use **Open collection page** to visit the listing.
 2. The popup shows the current step while it looks for downloads or links. **Cancel** stops the request and returns you to the previous view. If a file fails to resolve, **Try again** retries that file.
 3. Use **Download** to follow a link, the copy icon to copy it, or **Back to downloads** to choose another item. The copy icon briefly turns into a checkmark after a successful copy. **Resolve again** fetches a fresh listing and returns to the picker. Reopening the popup on the same movie tab restores the last result or the picker for up to five minutes. Closing the movie tab clears the cache.
 
 Use **Search** from the Fojik homepage or from a tab outside Fojik. **Open Fojik** appears on tabs outside Fojik. On Fojik pages other than movie pages, **Categories** lists category links from the current page. Selecting one opens it in the same tab.
 
-On Chromium, open **Settings** and select **Check for updates**. When a newer GitHub release is available, select **Update**, extract the Chrome ZIP into your existing extension folder, and select **Reload** on the browser’s extensions page. Firefox manages updates automatically for add-ons installed from Mozilla Add-ons.
+On Chromium, open **Settings** and select **Check for updates**. When a newer GitHub release is available, select **Update**, extract the Chrome ZIP into your existing extension folder, and select **Reload** on the browser’s extensions page.
 
 The CLI and browser extensions display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.
 
@@ -40,7 +37,7 @@ From the repository root, install dependencies with `bun install --frozen-lockfi
 ### Build the browser extension
 
 - For Chrome, run `bun run build:chrome`, then select `dist/chrome` in **Load unpacked**.
-- For Firefox, run `bun run build:firefox`, then select `dist/firefox/manifest.json` in **Load Temporary Add-on**.
+- For Firefox, run `bun run build:firefox`, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on**, and select `dist/firefox/manifest.json`. Firefox removes [temporary add-ons](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/) on restart.
 
 Inspect the popup and open its DevTools Console to view download step logs.
 
