@@ -26,6 +26,12 @@ Requires Firefox 140 or newer on desktop or Firefox 142 or newer on Android.
 
 Use **Search** from the Fojik homepage or from a tab outside Fojik. **Open Fojik** appears on tabs outside Fojik. On Fojik pages other than movie pages, **Categories** lists category links from the current page. Selecting one opens it in the same tab.
 
+Select **Uploads** beside the settings gear on any tab. **Latest** shows the five most recently updated titles, with a badge for each available quality. **Unseen** counts titles and keeps them across days, even when notifications are muted. Open a title or select its checkmark to mark all its displayed uploads seen. A new quality brings the title back to **Unseen**. You can also select **Mark all seen**.
+
+The extension checks the [Fojik Links tab](https://fojik.com/mlwbd/mlwbdcool/#links) at browser startup and every 10 minutes by default. The first check fills **Latest** silently. After that, each new row gets its own notification, including separate qualities of the same title. **Re-check** refreshes the list immediately, even when automatic checks are off, and leaves the schedule unchanged.
+
+In **Settings → New uploads**, change the interval in whole minutes, mute notifications while checks continue, or turn off checks entirely. Re-enabling checks starts with another silent check. The browser may delay checks while your device sleeps.
+
 On Chromium, open **Settings** and select **Check for updates**. When a newer GitHub release is available, select **Update**, extract the Chrome ZIP into your existing extension folder, and select **Reload** on the browser’s extensions page.
 
 The CLI and browser extensions display **R2 download is not available** when they find no R2 download links. If the selected download has no GDS link, they also provide a link you can open manually.

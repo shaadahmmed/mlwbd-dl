@@ -1,6 +1,67 @@
 /// <reference lib="dom" />
 
 import { browserApi } from "./browser-api";
+import { readUploadSettings } from "./upload-settings";
+
+const uploadSettings = document.querySelector<HTMLFieldSetElement>("#upload-settings")!;
+const checkUploads = document.querySelector<HTMLInputElement>("#check-uploads")!;
+const uploadInterval = document.querySelector<HTMLInputElement>("#upload-interval")!;
+const notifyUploads = document.querySelector<HTMLInputElement>("#notify-uploads")!;
+const uploadStatus = document.querySelector<HTMLElement>("#upload-status")!;
+const settingsError = document.querySelector<HTMLElement>("#settings-error")!;
+
+function showSettingsError(error: unknown) {
+	console.error(error);
+	settingsError.textContent = "Couldn’t access upload settings. Reload this page and try again.";
+	settingsError.hidden = false;
+}
+
+async function displayUploadStatus() {
+	const { lastUploadCheck, uploadCheckFailed } = await browserApi.storage.local.get({
+		lastUploadCheck: 0, uploadCheckFailed: false,
+	});
+	if (!checkUploads.checked) uploadStatus.textContent = "Automatic checks are off.";
+	else if (uploadCheckFailed) uploadStatus.textContent = "Couldn’t finish the last check. We’ll retry at the next interval.";
+	else if (lastUploadCheck) uploadStatus.textContent = `Last checked ${new Date(lastUploadCheck).toLocaleString()}`;
+	else uploadStatus.textContent = "The first check won’t send notifications for existing uploads.";
+}
+
+async function displayUploadSettings() {
+	const settings = await readUploadSettings();
+	checkUploads.checked = settings.checkUploads;
+	notifyUploads.checked = settings.notifyUploads;
+	uploadInterval.valueAsNumber = settings.uploadInterval;
+	uploadInterval.disabled = notifyUploads.disabled = !settings.checkUploads;
+	uploadSettings.disabled = false;
+	await displayUploadStatus();
+}
+
+uploadSettings.addEventListener("change", async ({ target }) => {
+	settingsError.hidden = true;
+	if (target === uploadInterval && !uploadInterval.reportValidity()) return;
+	try {
+		if (target === checkUploads) {
+			await browserApi.storage.local.set({ checkUploads: checkUploads.checked });
+		} else if (target === notifyUploads) {
+			await browserApi.storage.local.set({ notifyUploads: notifyUploads.checked });
+		} else if (target === uploadInterval) {
+			await browserApi.storage.local.set({ uploadInterval: uploadInterval.valueAsNumber });
+		}
+	} catch (error) {
+		showSettingsError(error);
+		await displayUploadSettings().catch(showSettingsError);
+	}
+});
+
+browserApi.storage.onChanged.addListener((changes, area) => {
+	if (area !== "local") return;
+	if (changes.checkUploads || changes.uploadInterval || changes.notifyUploads) {
+		void displayUploadSettings().catch(showSettingsError);
+	} else if (changes.lastUploadCheck || changes.uploadCheckFailed) {
+		void displayUploadStatus().catch(showSettingsError);
+	}
+});
+void displayUploadSettings().catch(showSettingsError);
 
 const repository = "shaadahmmed/mlwbd-dl";
 const { version, browser_specific_settings } = browserApi.runtime.getManifest();

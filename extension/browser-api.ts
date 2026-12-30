@@ -28,16 +28,26 @@ declare const chrome: {
 		openPopup?(options: { windowId: number }): Promise<void>;
 	};
 	alarms: {
-		create(name: string, options: { when: number }): void | Promise<void>;
+		create(name: string, options: { when: number } | { periodInMinutes: number }): void | Promise<void>;
 		clear(name: string): Promise<boolean>;
 		onAlarm: { addListener(listener: (alarm: { name: string }) => void): void };
 	};
 	declarativeNetRequest: {
 		updateSessionRules(options: { removeRuleIds: number[]; addRules?: HeaderRule[] }): Promise<void>;
 	};
+	notifications: {
+		create(id: string, options: { type: "basic"; iconUrl: string; title: string; message: string }): Promise<string>;
+		onClicked: { addListener(listener: (id: string) => void): void };
+	};
 	runtime: {
 		getURL(path: string): string;
 		getManifest(): { version: string; browser_specific_settings?: { gecko?: object } };
+		sendMessage(message: "check-uploads" | { markUploadsSeen: number[] }): Promise<boolean>;
+		onMessage: {
+			addListener(listener: (message: unknown, sender: unknown, respond: (ok: boolean) => void) => boolean | void): void;
+		};
+		onInstalled: { addListener(listener: () => void): void };
+		onStartup: { addListener(listener: () => void): void };
 	};
 	scripting: {
 		executeScript<Args extends unknown[], Result>(options: {
@@ -47,6 +57,14 @@ declare const chrome: {
 		}): Promise<{ result?: Result }[]>;
 	};
 	storage: {
+		local: {
+			get<T extends Record<string, unknown>>(defaults: T): Promise<T>;
+			set(items: Record<string, unknown>): Promise<void>;
+			remove(keys: string[]): Promise<void>;
+		};
+		onChanged: {
+			addListener(listener: (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void): void;
+		};
 		session: {
 			get<T>(key: string): Promise<Record<string, T | undefined>>;
 			set(items: Record<string, unknown>): Promise<void>;
@@ -54,6 +72,7 @@ declare const chrome: {
 		};
 	};
 	tabs: {
+		create(options: { url: string }): Promise<BrowserTab>;
 		get(tabId: number): Promise<BrowserTab>;
 		query(options: { active?: boolean; currentWindow?: boolean; lastFocusedWindow?: boolean }): Promise<BrowserTab[]>;
 		update(tabId: number, options: { url: string }): Promise<BrowserTab>;

@@ -19,7 +19,7 @@ const manifest = {
 	name: "Fojik downloads",
 	version,
 	description: "Find available download links for the Fojik movie or series page in your current tab.",
-	permissions: ["activeTab", "alarms", "declarativeNetRequestWithHostAccess", "scripting", "storage"],
+	permissions: ["activeTab", "alarms", "declarativeNetRequestWithHostAccess", "notifications", "scripting", "storage"],
 	host_permissions: downloadOrigins.map((origin) => `${origin}/*`),
 	content_security_policy: {
 		extension_pages: `script-src 'self'; object-src 'self'; connect-src ${connectOrigins.join(" ")};`,

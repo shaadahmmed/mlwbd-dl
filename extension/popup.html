@@ -19,6 +19,11 @@
 			<img src="icons/icon-64.png" width="30" height="30" alt="">
 			<strong>Fojik <span>Downloads</span></strong>
 			<span id="site" hidden></span>
+			<button id="toggle-uploads" type="button" aria-expanded="false" aria-controls="uploads">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+				<span>Uploads</span><span id="upload-badge" hidden></span>
+				<span class="return"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Back</span>
+			</button>
 			<a class="icon-button" href="settings.html" target="_blank" rel="noopener noreferrer" title="Settings" aria-label="Settings">
 				<svg viewBox="0 0 24 24" aria-hidden="true">
 					<path d="m9.5 3 .6-1h3.8l.8 2.3 2 .9 2.3-1 2.7 2.7-1 2.3.8 2 1 .4v1.8l-1 .4-.8 2 1 2.3-2.7 2.7-2.3-1-2 .8-.8 2.4h-3.8l-.8-2.4-2-.8-2.3 1-2.7-2.7 1-2.3-.8-2-1-.4v-1.8l1-.4.8-2-1-2.3L5 4.2l2.3 1 2-.9Z" transform="translate(1.2 .8) scale(.9)"/>
@@ -26,7 +31,7 @@
 				</svg>
 			</a>
 		</header>
-		<main>
+		<main id="home">
 			<div id="intro" class="intro" aria-busy="true">
 				<div>
 					<h1 id="title">Checking this tab…</h1>
@@ -110,6 +115,30 @@
 				</button>
 			</div>
 		</main>
+		<section id="uploads" aria-labelledby="uploads-heading" hidden>
+			<div class="upload-toolbar">
+				<div>
+					<h1 id="uploads-heading">Uploads</h1>
+					<p id="upload-feedback" role="status"></p>
+				</div>
+				<button id="recheck" class="secondary" type="button">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-1.3 7M20 4v6h-6"/></svg>
+					Re-check
+				</button>
+			</div>
+			<div class="upload-filters" role="group" aria-label="Show uploads">
+				<button id="latest" type="button" aria-pressed="true">Latest <span></span></button>
+				<button id="unseen" type="button" aria-pressed="false">Unseen <span></span></button>
+			</div>
+			<ul id="upload-list" aria-label="Uploads"></ul>
+			<p id="upload-empty" hidden></p>
+			<div class="upload-footer">
+				<a href="https://fojik.com/mlwbd/mlwbdcool/#links" target="_blank" rel="noopener noreferrer">
+					All links on Fojik <svg aria-hidden="true"><use href="#external"/></svg>
+				</a>
+				<button type="button" id="mark-seen" hidden>Mark all seen</button>
+			</div>
+		</section>
 		<template id="link-row">
 			<li>
 				<div>

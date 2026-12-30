@@ -13,7 +13,20 @@
 		</header>
 		<main>
 			<h1>Settings</h1>
-			<section class="update-card" aria-labelledby="updates-title">
+			<section class="settings-card" aria-labelledby="uploads-title">
+				<div>
+					<h2 id="uploads-title">New uploads</h2>
+					<p>Check the <a href="https://fojik.com/mlwbd/mlwbdcool/#links" target="_blank" rel="noopener noreferrer">Fojik Links tab</a> when your browser starts and at the interval below.</p>
+				</div>
+				<fieldset id="upload-settings" aria-labelledby="uploads-title" disabled>
+					<label>Check for new uploads <input id="check-uploads" type="checkbox" role="switch"></label>
+					<label>Check every <input id="upload-interval" type="number" min="1" step="1" required> minutes</label>
+					<label>Notify me about each upload <input id="notify-uploads" type="checkbox" role="switch"></label>
+				</fieldset>
+				<p id="upload-status" role="status"></p>
+				<p id="settings-error" role="alert" hidden></p>
+			</section>
+			<section class="settings-card" aria-labelledby="updates-title">
 				<div>
 					<h2 id="updates-title">Updates</h2>
 					<p>Installed version <span id="installed-version"></span></p>

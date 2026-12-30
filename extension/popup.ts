@@ -7,6 +7,7 @@ import { resolveDownloadListing, resolveListedDownload, type DownloadLinks } fro
 import { browserApi } from "./browser-api";
 import { cacheDownloadListing, readDownloadCache, updateDownloadCache, type DownloadCache } from "./download-cache";
 import { withProgress } from "./progress";
+import { setupUploads } from "./popup-uploads";
 
 const intro = document.querySelector<HTMLElement>("#intro")!;
 const title = document.querySelector<HTMLHeadingElement>("#title")!;
@@ -307,3 +308,4 @@ if (movieUrl && tabId !== undefined) {
 	document.querySelector<HTMLElement>("#hint")!.hidden = false;
 }
 intro.ariaBusy = "false";
+setupUploads();

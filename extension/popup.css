@@ -122,7 +122,7 @@ button, a, summary {
 button:disabled { cursor: default; opacity: .7; }
 :is(button:enabled, a, summary):active:not(:focus-visible) { transform: scale(.98); }
 
-#catalog, #content, .update-card {
+#catalog, #content, .settings-card {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: 12px;
@@ -297,16 +297,160 @@ details[open] > summary::after { transform: rotate(225deg); }
 .copy-link[data-state="copied"] [data-icon="copied"],
 .copy-link[data-state="error"] [data-icon="error"] { display: inline; }
 
+#toggle-uploads {
+	flex: none;
+	min-height: 34px;
+	padding: 5px 8px;
+	gap: 5px;
+	font-size: 13px;
+	background: #c5acff14;
+	color: #e1d6fa;
+}
+#toggle-uploads svg { width: 16px; height: 16px; }
+#toggle-uploads .return { display: flex; align-items: center; gap: 5px; }
+#toggle-uploads[aria-expanded="false"] .return,
+#toggle-uploads[aria-expanded="true"] > :not(.return),
+.header:has(#upload-badge:not([hidden])) #site { display: none; }
+#upload-badge {
+	padding: 1px 5px;
+	border-radius: 6px;
+	background: var(--accent);
+	color: #201333;
+	font-size: 12px;
+}
+#uploads { padding: 16px 20px 10px; }
+.upload-toolbar, .upload-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#upload-feedback { margin-top: 4px; font-size: 12px; }
+#recheck { flex: none; min-height: 36px; padding: 7px 11px; font-size: 13px; }
+#recheck:disabled svg { animation: spin .8s linear infinite; }
+.upload-filters {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	margin: 16px 0 12px;
+	padding: 4px;
+	background: var(--surface);
+	border-radius: 12px;
+}
+.upload-filters button { padding: 6px; min-height: 34px; color: var(--muted); font-size: 13px; }
+.upload-filters button[aria-pressed="true"] { background: #413361; color: #fff; }
+.upload-filters span { font-size: 12px; color: var(--accent); }
+#upload-list {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 5px;
+	margin: -4px;
+	padding: 4px;
+	list-style: none;
+	max-height: 344px;
+	overflow: auto;
+}
+#upload-list:empty { display: none; }
+#upload-list li {
+	display: flex;
+	align-items: center;
+	padding: 0 6px;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: #1a1927;
+}
+#upload-list a {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 4px 8px;
+	padding: 7px 6px;
+}
+#upload-list strong {
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#upload-list .unseen strong::before {
+	content: "";
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	margin: 0 7px 1px 0;
+	background: var(--green);
+	border-radius: 50%;
+}
+.upload-qualities { grid-area: 2 / 1; display: flex; flex-wrap: wrap; gap: 5px; }
+.upload-qualities span {
+	padding: 2px 7px;
+	border: 1px solid #56436f;
+	border-radius: 6px;
+	background: #322648;
+	color: #dfccff;
+	font-size: 11px;
+	font-weight: 600;
+}
+#upload-list small { text-align: right; color: var(--muted); font-weight: 400; font-size: 12px; }
+.upload-age { grid-area: 1 / 2; }
+.upload-language { grid-area: 2 / 2; max-width: 100px; overflow-wrap: anywhere; }
+#upload-list button { font-size: 17px; }
+#upload-empty { padding: 32px 0; text-align: center; }
+.upload-footer { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; }
+.upload-footer :is(button, a) { padding-inline: 3px; font-size: 12px; color: var(--accent); }
+.upload-footer svg { width: 14px; height: 14px; }
+
 .settings-page { width: 520px; margin-inline: auto; padding: 24px; }
 .settings-page .header { padding-inline: 0; }
 .settings-page h1 { margin-block: 26px 16px; font-size: 26px; }
-.update-card { padding: 22px; background: #1a1927; border: 1px solid var(--line); border-radius: 16px; }
-.update-card h2 { margin-bottom: 5px; }
+.settings-card { padding: 22px; background: #1a1927; border: 1px solid var(--line); border-radius: 16px; }
+.settings-card + .settings-card { margin-top: 16px; }
+.settings-card h2 { margin-bottom: 5px; }
+.settings-card p a { display: inline; padding: 0; border: 0; color: var(--accent); text-decoration: underline; }
+#upload-settings { border: 0; padding: 0; margin: 0; min-width: 0; }
+#upload-settings label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 48px;
+	font-weight: 500;
+	cursor: pointer;
+}
+#upload-settings label + label { border-top: 1px solid var(--line); }
+#upload-settings label:has(:disabled) { color: var(--muted); opacity: .65; cursor: default; }
+#upload-settings [role="switch"] {
+	appearance: none;
+	flex: none;
+	margin: 0 0 0 auto;
+	width: 38px;
+	padding: 3px;
+	border-radius: 16px;
+	background: #69647e;
+	cursor: inherit;
+}
+#upload-settings [role="switch"]::before {
+	content: "";
+	display: block;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: white;
+}
+#upload-settings [role="switch"]:checked { background: var(--accent); }
+#upload-settings [role="switch"]:checked::before { margin-left: auto; background: #201333; }
+#upload-interval {
+	width: 6em;
+	padding: 6px 8px;
+	font: inherit;
+	background: var(--surface);
+	border: 1px solid #69647e;
+	border-radius: 8px;
+}
+#upload-interval:user-invalid { border-color: var(--red); }
+#settings-error { color: var(--red); }
 #github-updates { display: grid; gap: 14px; }
 #update-status:empty { display: none; }
 .update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 @media (hover: hover) and (pointer: fine) {
+	#toggle-uploads:hover, #upload-list a:hover { background: #322b49; }
+	.upload-footer :is(button, a):hover { text-decoration: underline; }
 	.primary:enabled:hover, a.primary:hover { background: #d0baff; }
 	:is(.icon-button, .secondary, .copy-link, summary, .download-option, #category-links a):hover,
 	:is(#open-fojik, #collection.secondary):hover {
@@ -317,6 +461,8 @@ details[open] > summary::after { transform: rotate(225deg); }
 }
 
 @media (max-width: 350px) {
+	#site { display: none; }
+	#toggle-uploads > svg { display: none; }
 	.header { padding-inline: 12px; gap: 6px; }
 	.intro { padding-left: 14px; }
 	.cinema { flex-basis: 30%; }

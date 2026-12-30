@@ -12,6 +12,10 @@ A Fojik title page for a movie or series. It can list multiple **Download option
 
 The Fojik homepage section listing recently added or updated **Movie pages**, including some series.
 
+**Upload**
+
+One entry in a Fojik profile’s Links tab. Separate quality or language entries for the same **Movie page** are distinct uploads.
+
 **Category**
 
 A Fojik collection of **Movie pages** grouped by a label such as language, genre, or a curated list.

@@ -1,8 +1,10 @@
 import { parseMovieUrl } from "../download-origins";
 import { browserApi, type BrowserTab } from "./browser-api";
 import { registerDownloadCacheCleanup } from "./download-cache";
+import { registerUploadChecks } from "./upload-checks";
 
 registerDownloadCacheCleanup();
+registerUploadChecks();
 
 const notifiedPages = new Map<number, string>();
 
