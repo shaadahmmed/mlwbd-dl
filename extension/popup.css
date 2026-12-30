@@ -434,14 +434,16 @@ details[open] > summary::after { transform: rotate(225deg); }
 }
 #upload-settings [role="switch"]:checked { background: var(--accent); }
 #upload-settings [role="switch"]:checked::before { margin-left: auto; background: #201333; }
-#upload-interval {
-	width: 6em;
+#upload-interval, #upload-notification-type {
 	padding: 6px 8px;
 	font: inherit;
 	background: var(--surface);
 	border: 1px solid #69647e;
 	border-radius: 8px;
 }
+#upload-interval { width: 6em; }
+#upload-notification-type { margin-left: auto; max-width: 60%; }
+.upload-note { margin: 6px 0 12px; }
 #upload-interval:user-invalid { border-color: var(--red); }
 #settings-error { color: var(--red); }
 #github-updates { display: grid; gap: 14px; }
@@ -468,6 +470,11 @@ details[open] > summary::after { transform: rotate(225deg); }
 	.cinema { flex-basis: 30%; }
 	#content, #catalog, #activity { padding-inline: 14px; }
 	#links a svg { display: none; }
+}
+
+@media (max-width: 420px) {
+	#upload-settings label:has(select) { flex-wrap: wrap; padding-block: 10px; }
+	#upload-notification-type { width: 100%; max-width: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

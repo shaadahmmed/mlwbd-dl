@@ -8,7 +8,7 @@ By default, the extension requests the public Fojik Links tab at installation, b
 
 The extension saves your preferences, the latest upload ID, and the check time and status in local browser storage. The Uploads view also stores titles, movie URLs, quality, language, upload IDs, estimated upload times, and whether you’ve seen each entry. It retains uploads for the five most recently updated titles and older titles with unseen uploads. Turning off automatic checks clears the last check status and the ID used for the next automatic check. Your saved list remains available.
 
-Upload notifications can show titles, quality, and language on your device. Selecting a notification opens the associated Fojik page. You can turn off notifications separately in Settings.
+By default, new uploads open the extension popup. You can choose desktop notifications, both types of alerts, or turn off notifications in Settings. Both types can show titles, quality, and language on your device. Selecting a desktop notification opens the associated Fojik page. A toolbar dot indicates that you have unseen uploads.
 
 When you ask the extension to resolve downloads or choose a download option, it sends requests to Fojik and its supported download providers. Those requests use page URLs, form values, verification tokens, request headers, and any applicable cookies the browser includes for the destination. The sites receive those requests to return the download listing and links. When you open a result, your browser connects to that link's destination. The destination sites handle those requests under their own privacy policies.
 

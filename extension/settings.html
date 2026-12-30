@@ -21,8 +21,16 @@
 				<fieldset id="upload-settings" aria-labelledby="uploads-title" disabled>
 					<label>Check for new uploads <input id="check-uploads" type="checkbox" role="switch"></label>
 					<label>Check every <input id="upload-interval" type="number" min="1" step="1" required> minutes</label>
-					<label>Notify me about each upload <input id="notify-uploads" type="checkbox" role="switch"></label>
+					<label>Notify me about new uploads <input id="notify-uploads" type="checkbox" role="switch"></label>
+					<label>Notification type
+						<select id="upload-notification-type">
+							<option value="popup">Extension popup</option>
+							<option value="desktop">Desktop notifications</option>
+							<option value="both">Both</option>
+						</select>
+					</label>
 				</fieldset>
+				<p class="upload-note">A dot stays on the toolbar icon while you have unseen uploads, even if notifications are off.</p>
 				<p id="upload-status" role="status"></p>
 				<p id="settings-error" role="alert" hidden></p>
 			</section>

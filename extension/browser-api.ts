@@ -24,7 +24,8 @@ export type BrowserTab = {
 
 declare const chrome: {
 	action: {
-		setBadgeText(options: { tabId: number; text: string }): Promise<void>;
+		setBadgeText(options: { tabId?: number; text: string | null }): Promise<void>;
+		setPopup(options: { tabId: number; popup: string }): Promise<void>;
 		openPopup?(options: { windowId: number }): Promise<void>;
 	};
 	alarms: {

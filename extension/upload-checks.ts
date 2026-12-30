@@ -7,6 +7,18 @@ import { readUploads } from "./uploads";
 const alarmName = "check-uploads";
 const { local } = browserApi.storage;
 
+async function openUnseenUploads() {
+	if (!browserApi.action.openPopup) return;
+	const [tab] = await browserApi.tabs.query({ active: true, lastFocusedWindow: true });
+	if (tab?.id === undefined) return;
+	await browserApi.action.setPopup({ tabId: tab.id, popup: "popup.html#unseen" });
+	try {
+		await browserApi.action.openPopup({ windowId: tab.windowId });
+	} finally {
+		await browserApi.action.setPopup({ tabId: tab.id, popup: "popup.html" });
+	}
+}
+
 async function checkUploads(notify: boolean, signal: AbortSignal) {
 	const { latestUploadId, uploadHistory } = await local.get({
 		latestUploadId: 0, uploadHistory: [] as SavedUpload[],
@@ -24,6 +36,13 @@ async function checkUploads(notify: boolean, signal: AbortSignal) {
 			const settings = await readUploadSettings();
 			if (signal.aborted || !settings.checkUploads) return;
 			if (!settings.notifyUploads) break;
+			// A desktop notification retry can include uploads already shown in the popup.
+			if (index === 0 && settings.uploadNotificationType !== "desktop" && latest > (uploadHistory[0]?.id ?? 0)) {
+				await openUnseenUploads().catch(() => {
+					// Browsers can block automatic popups. The toolbar dot stays visible.
+				});
+			}
+			if (settings.uploadNotificationType === "popup") break;
 			const id = `upload:${upload.id}:`;
 			const target = upload.movieUrl ?? "";
 			await browserApi.notifications.create(id.length + target.length <= 500 ? id + target : id, {

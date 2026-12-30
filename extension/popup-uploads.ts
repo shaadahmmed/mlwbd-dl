@@ -114,17 +114,25 @@ export function setupUploads() {
 		void render().catch(showError);
 	}
 
+	function showUploads(show: boolean) {
+		panel.hidden = !show;
+		home.hidden = show;
+		toggle.ariaExpanded = String(show);
+	}
+
+	function selectFilter(filter: HTMLButtonElement) {
+		latest.ariaPressed = String(filter === latest);
+		unseen.ariaPressed = String(filter === unseen);
+		list.scrollTop = 0;
+	}
+
 	toggle.onclick = () => {
-		panel.hidden = !panel.hidden;
-		home.hidden = !panel.hidden;
-		toggle.ariaExpanded = String(!panel.hidden);
+		showUploads(!!panel.hidden);
 		refresh();
 	};
 	for (const filter of [latest, unseen]) {
 		filter.onclick = () => {
-			latest.ariaPressed = String(filter === latest);
-			unseen.ariaPressed = String(filter === unseen);
-			list.scrollTop = 0;
+			selectFilter(filter);
 			refresh();
 		};
 	}
@@ -143,5 +151,9 @@ export function setupUploads() {
 	browserApi.storage.onChanged.addListener((changes, area) => {
 		if (area === "local" && (changes.uploadHistory || changes.lastUploadCheck || changes.uploadCheckFailed)) refresh();
 	});
+	if (location.hash === "#unseen") {
+		showUploads(true);
+		selectFilter(unseen);
+	}
 	refresh();
 }

@@ -7,6 +7,7 @@ const uploadSettings = document.querySelector<HTMLFieldSetElement>("#upload-sett
 const checkUploads = document.querySelector<HTMLInputElement>("#check-uploads")!;
 const uploadInterval = document.querySelector<HTMLInputElement>("#upload-interval")!;
 const notifyUploads = document.querySelector<HTMLInputElement>("#notify-uploads")!;
+const notificationType = document.querySelector<HTMLSelectElement>("#upload-notification-type")!;
 const uploadStatus = document.querySelector<HTMLElement>("#upload-status")!;
 const settingsError = document.querySelector<HTMLElement>("#settings-error")!;
 
@@ -30,6 +31,8 @@ async function displayUploadSettings() {
 	const settings = await readUploadSettings();
 	checkUploads.checked = settings.checkUploads;
 	notifyUploads.checked = settings.notifyUploads;
+	notificationType.value = settings.uploadNotificationType;
+	notificationType.disabled = !settings.checkUploads || !settings.notifyUploads;
 	uploadInterval.valueAsNumber = settings.uploadInterval;
 	uploadInterval.disabled = notifyUploads.disabled = !settings.checkUploads;
 	uploadSettings.disabled = false;
@@ -44,6 +47,8 @@ uploadSettings.addEventListener("change", async ({ target }) => {
 			await browserApi.storage.local.set({ checkUploads: checkUploads.checked });
 		} else if (target === notifyUploads) {
 			await browserApi.storage.local.set({ notifyUploads: notifyUploads.checked });
+		} else if (target === notificationType) {
+			await browserApi.storage.local.set({ uploadNotificationType: notificationType.value });
 		} else if (target === uploadInterval) {
 			await browserApi.storage.local.set({ uploadInterval: uploadInterval.valueAsNumber });
 		}
@@ -55,7 +60,7 @@ uploadSettings.addEventListener("change", async ({ target }) => {
 
 browserApi.storage.onChanged.addListener((changes, area) => {
 	if (area !== "local") return;
-	if (changes.checkUploads || changes.uploadInterval || changes.notifyUploads) {
+	if (changes.checkUploads || changes.uploadInterval || changes.notifyUploads || changes.uploadNotificationType) {
 		void displayUploadSettings().catch(showSettingsError);
 	} else if (changes.lastUploadCheck || changes.uploadCheckFailed) {
 		void displayUploadStatus().catch(showSettingsError);

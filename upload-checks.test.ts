@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import type { BrowserTab } from "./extension/browser-api";
 import { uploadCards, type SavedUpload } from "./extension/upload-history";
 
 function event<Args extends unknown[]>() {
-	let handler: (...args: Args) => unknown;
+	const handlers: ((...args: Args) => unknown)[] = [];
 	return {
-		addListener(listener: typeof handler) { handler = listener; },
-		fire(...args: Args) { return handler(...args); },
+		addListener(listener: typeof handlers[number]) { handlers.push(listener); },
+		fire(...args: Args) {
+			const results = handlers.map(handler => handler(...args));
+			return results.length === 1 ? results[0] : Promise.all(results);
+		},
 	};
 }
 
@@ -15,27 +19,35 @@ const onMessage = event<[unknown, unknown, (ok: boolean) => void]>();
 const onAlarm = event<[{ name: string }]>();
 const onClicked = event<[string]>();
 const onChanged = event<[Record<string, { newValue: unknown }>, string]>();
+const onUpdated = event<[number, { status: string }, BrowserTab]>();
+const tab = { id: 7, windowId: 3, active: true, status: "complete", url: "https://example.org/" };
 const alarm = { name: "check-uploads" };
+const setBadgeText = mock(async (_options: { tabId?: number; text: string | null }) => {});
+const setPopup = mock(async (_options: { tabId: number; popup: string }) => {});
+const openPopup = mock(async (_options: { windowId: number }) => {});
 const notify = mock(async (id: string, _options: { title: string; message: string }) => id);
 const openTab = mock(async (_options: { url: string }) => {});
 const schedule = mock((_name: string, _options: { periodInMinutes: number }) => {});
 const clear = mock(async (_name: string) => true);
-let stored: Record<string, unknown>;
+let stored: Record<string, unknown> = {};
 const local = {
 	async get(defaults: object) { return structuredClone({ ...defaults, ...stored }); },
-	async set(values: object) { Object.assign(stored, values); },
+	async set(values: object) {
+		Object.assign(stored, values);
+		if ("uploadHistory" in values) await onChanged.fire({ uploadHistory: { newValue: values.uploadHistory } }, "local");
+	},
 	async remove(keys: string[]) { for (const key of keys) delete stored[key]; },
 };
 Object.assign(globalThis, { chrome: {
+	action: { setBadgeText, setPopup, openPopup },
 	runtime: { onInstalled, onStartup, onMessage, getURL: (path: string) => "chrome-extension://id/" + path },
 	alarms: { onAlarm, create: schedule, clear },
 	storage: { local, onChanged },
 	notifications: { onClicked, create: notify },
-	tabs: { create: openTab },
+	tabs: { create: openTab, query: async () => [tab], onUpdated, onActivated: event(), onRemoved: event() },
 } });
-const { registerUploadChecks } = await import("./extension/upload-checks");
+await import("./extension/background");
 Reflect.deleteProperty(globalThis, "chrome");
-registerUploadChecks();
 
 function row(id: number, quality = "720p", href = "/movie/example/") {
 	return `<tr id="${id}"><td>Download</td><td>server</td>
@@ -69,12 +81,64 @@ function sendMessage(message: unknown) {
 
 beforeEach(() => {
 	stored = {};
+	tab.url = "https://example.org/";
 	mock.clearAllMocks();
 });
 
 afterEach(() => mock.restore());
 
-test("install sets a silent baseline, then startup checks every new upload across pages once", async () => {
+test("new uploads open Unseen once by default and keep the toolbar dot until all are seen", async () => {
+	const page = profile(titleRow(12), titleRow(11), titleRow(10));
+	spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(titleRow(10))))
+		.mockResolvedValueOnce(new Response(page)).mockResolvedValueOnce(new Response(page));
+	await onInstalled.fire();
+	expect(openPopup).not.toHaveBeenCalled();
+	setBadgeText.mockClear();
+	await onAlarm.fire(alarm);
+	expect(openPopup).toHaveBeenCalledWith({ windowId: tab.windowId });
+	expect(setPopup.mock.calls.map(([options]) => options)).toEqual([
+		{ tabId: tab.id, popup: "popup.html#unseen" }, { tabId: tab.id, popup: "popup.html" },
+	]);
+	expect(notify).not.toHaveBeenCalled();
+	expect(setBadgeText).toHaveBeenCalledWith({ text: "●" });
+	await onAlarm.fire(alarm);
+	expect(openPopup).toHaveBeenCalledTimes(1);
+	await sendMessage({ markUploadsSeen: [12] });
+	expect(setBadgeText).not.toHaveBeenCalledWith({ text: "" });
+	await sendMessage({ markUploadsSeen: [11] });
+	expect(setBadgeText).toHaveBeenCalledWith({ text: "" });
+});
+
+test("muted uploads take priority over the movie badge until marked seen", async () => {
+	tab.url = "https://fojik.com/movie/example/";
+	stored.notifyUploads = false;
+	spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(row(10))))
+		.mockResolvedValueOnce(new Response(profile(row(11), row(10))));
+	await onInstalled.fire();
+	await onAlarm.fire(alarm);
+	expect(openPopup).not.toHaveBeenCalled();
+	expect(setBadgeText).toHaveBeenCalledWith({ text: "●" });
+	expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: tab.id, text: null });
+	await onUpdated.fire(tab.id, { status: "complete" }, { ...tab, active: false });
+	expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: tab.id, text: null });
+	await sendMessage({ markUploadsSeen: [11] });
+	expect(setBadgeText).toHaveBeenLastCalledWith({ tabId: tab.id, text: "1" });
+});
+
+test("a blocked popup leaves the dot, restores the normal popup and completes the check", async () => {
+	openPopup.mockRejectedValueOnce(new Error("Window not focused"));
+	spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(row(10))))
+		.mockResolvedValueOnce(new Response(profile(row(11), row(10))));
+	await onInstalled.fire();
+	await onAlarm.fire(alarm);
+	expect(setPopup).toHaveBeenLastCalledWith({ tabId: tab.id, popup: "popup.html" });
+	expect(stored).toMatchObject({ latestUploadId: 11, uploadCheckFailed: false });
+	expect(setBadgeText).toHaveBeenCalledWith({ text: "●" });
+	expect(notify).not.toHaveBeenCalled();
+});
+
+test("desktop mode checks every new upload across pages once after a silent install", async () => {
+	stored.uploadNotificationType = "desktop";
 	const request = spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(row(41), ...[40, 39, 38, 37].map(titleRow))))
 		.mockResolvedValueOnce(new Response(pagedProfile(row(44, "1080p"), row(43))))
 		.mockResolvedValueOnce(new Response(row(43) + row(41)))
@@ -88,6 +152,7 @@ test("install sets a silent baseline, then startup checks every new upload acros
 	expect(notify).not.toHaveBeenCalled();
 
 	await Promise.all([onStartup.fire(), onAlarm.fire(alarm)]);
+	expect(openPopup).not.toHaveBeenCalled();
 	expect(request.mock.calls[2]?.[0]).toBe("https://fojik.com/wp-admin/admin-ajax.php");
 	expect(request.mock.calls[2]?.[1]?.body?.toString()).toBe("page=1&user=846&action=next_page_link_profile");
 	expect(notify.mock.calls.map(([, options]) => options.title)).toEqual([
@@ -105,7 +170,7 @@ test("interval changes reschedule checks, opting out cancels them and re-enablin
 	await onStartup.fire();
 	await change("uploadInterval", 3);
 	expect(schedule).toHaveBeenLastCalledWith(alarm.name, { periodInMinutes: 3 });
-	await onAlarm.fire({ name: "downloads:42" });
+	await onAlarm.fire({ name: "other" });
 	await change("checkUploads", false);
 	expect(clear).toHaveBeenCalledWith(alarm.name);
 	await onAlarm.fire(alarm);
@@ -114,6 +179,7 @@ test("interval changes reschedule checks, opting out cancels them and re-enablin
 	await change("checkUploads", true);
 	expect(request).toHaveBeenCalledTimes(2);
 	expect(notify).not.toHaveBeenCalled();
+	expect(openPopup).not.toHaveBeenCalled();
 });
 
 test("opting out stops an active upload check", async () => {
@@ -135,6 +201,7 @@ test("opting out stops an active upload check", async () => {
 });
 
 test("muting notifications keeps checking without replaying muted uploads", async () => {
+	stored.uploadNotificationType = "desktop";
 	const request = spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(row(6))))
 		.mockResolvedValueOnce(new Response(profile(row(7), row(6))))
 		.mockResolvedValueOnce(new Response(profile(row(8, "480p", "https://untrusted.example/movie/example/"), row(7))));
@@ -142,6 +209,7 @@ test("muting notifications keeps checking without replaying muted uploads", asyn
 	await change("notifyUploads", false);
 	await onAlarm.fire(alarm);
 	expect(notify).not.toHaveBeenCalled();
+	expect(openPopup).not.toHaveBeenCalled();
 	await change("notifyUploads", true);
 	await onAlarm.fire(alarm);
 	expect(request).toHaveBeenCalledTimes(3);
@@ -151,6 +219,7 @@ test("muting notifications keeps checking without replaying muted uploads", asyn
 });
 
 test("failed or unrecognized responses preserve the last successful check for retry", async () => {
+	stored.uploadNotificationType = "desktop";
 	spyOn(console, "error").mockImplementation(() => {});
 	spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(row(10))))
 		.mockResolvedValueOnce(new Response(pagedProfile(row(11))))
@@ -168,6 +237,7 @@ test("failed or unrecognized responses preserve the last successful check for re
 });
 
 test("retrying a partially delivered batch skips notifications already sent", async () => {
+	stored.uploadNotificationType = "both";
 	spyOn(console, "error").mockImplementation(() => {});
 	const batch = profile(row(14), row(13), row(10));
 	spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(row(10))))
@@ -178,6 +248,7 @@ test("retrying a partially delivered batch skips notifications already sent", as
 	expect(stored.uploadCheckFailed).toBe(true);
 	await onAlarm.fire(alarm);
 	expect(notify.mock.calls.map(([id]) => id.split(":")[1])).toEqual(["13", "14", "14"]);
+	expect(openPopup).toHaveBeenCalledTimes(1);
 	expect(stored.uploadCheckFailed).toBe(false);
 });
 
@@ -233,6 +304,7 @@ test("a manual check works while automatic checks are off and retains results on
 });
 
 test("opening a notification marks only its upload seen", async () => {
+	stored.uploadNotificationType = "desktop";
 	spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(profile(row(10))))
 		.mockResolvedValueOnce(new Response(profile(row(11).replace("1 day", "Just now"), row(10))));
 	await onInstalled.fire();
